@@ -10,7 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Search, Loader2, Medal, ListOrdered, UserSearch } from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { ArrowLeft, Search, Loader2, Medal, ListOrdered, UserSearch, Trophy, X } from "lucide-react";
 
 // TaekwondoData nation code (ISO numeric) → ISO alpha-2
 const NATIONS: [string, string][] = [
@@ -19,6 +20,10 @@ const NATIONS: [string, string][] = [
 const flag = (a2: string) => String.fromCodePoint(...[...a2].map((c) => 127397 + c.charCodeAt(0)));
 
 interface Fighter { name: string; role: string; country: string | null; profileUrl: string; }
+interface MedalRow { event: string; gold: number; silver: number; bronze: number; total: number; }
+interface ResultRow { place: number; year: number; tournament: string; city: string; weight: string; category: string; }
+interface FighterProfile { medals: MedalRow[]; results: ResultRow[]; }
+const placeMark = (p: number) => (p === 1 ? "🥇" : p === 2 ? "🥈" : p === 3 ? "🥉" : `${p}.`);
 
 export default function FighterSearch() {
   const navigate = useNavigate();
@@ -30,6 +35,20 @@ export default function FighterSearch() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<Fighter[] | null>(null);
+  const [open, setOpen] = useState<Fighter | null>(null);
+  const [profile, setProfile] = useState<FighterProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+
+  async function openProfile(f: Fighter) {
+    setOpen(f); setProfile(null); setProfileError(false); setShowAll(false); setProfileLoading(true);
+    const slug = f.profileUrl.split("/").pop() ?? "";
+    const { data, error: err } = await supabase.functions.invoke("fighter-search", { body: { sport: sport.slug, profile: slug } });
+    setProfileLoading(false);
+    if (err || data?.error) { setProfileError(true); return; }
+    setProfile({ medals: data.medals ?? [], results: data.results ?? [] });
+  }
 
   let names: Intl.DisplayNames | null = null;
   try { names = new Intl.DisplayNames([locale], { type: "region" }); } catch { /* ignore */ }
@@ -100,7 +119,10 @@ export default function FighterSearch() {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Button asChild size="sm" className="min-h-11 h-auto whitespace-normal py-2">
+                    <Button size="sm" className="min-h-11 h-auto whitespace-normal py-2" onClick={() => openProfile(r)}>
+                      <Trophy className="h-4 w-4 mr-1.5" />{t("fsOpenInApp")}
+                    </Button>
+                    <Button asChild size="sm" variant="outline" className="min-h-11 h-auto whitespace-normal py-2">
                       <a href={r.profileUrl} target="_blank" rel="noopener noreferrer"><Medal className="h-4 w-4 mr-1.5" />{t("fsProfile")}</a>
                     </Button>
                     <Button asChild size="sm" variant="outline" className="min-h-11 h-auto whitespace-normal py-2">
@@ -114,6 +136,86 @@ export default function FighterSearch() {
         )}
         <p className="text-xs text-center text-muted-foreground">{t("fsSource")}</p>
       </main>
+
+      <Sheet open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
+        <SheetContent side="bottom" hideClose className="max-h-[90vh] overflow-y-auto rounded-t-2xl p-0 pb-safe">
+          {open && (
+            <div className="px-4 pt-4 pb-6 space-y-5">
+              <SheetHeader className="flex-row items-start gap-2 space-y-0 text-left">
+                <div className="flex-1 min-w-0">
+                  <SheetTitle className="break-words">{displayName(open.name)}</SheetTitle>
+                  {open.country && <SheetDescription>{open.country}</SheetDescription>}
+                </div>
+                <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" onClick={() => setOpen(null)} aria-label={t("close")} title={t("close")}>
+                  <X className="h-5 w-5" />
+                </Button>
+              </SheetHeader>
+
+              {profileLoading && <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>}
+              {profileError && <p className="text-sm text-destructive">{t("fsError")}</p>}
+
+              {profile && profile.medals.length === 0 && profile.results.length === 0 && (
+                <p className="text-sm text-muted-foreground text-center py-6">{t("fsNoData")}</p>
+              )}
+
+              {profile && profile.medals.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="text-sm font-semibold flex items-center gap-1.5"><Medal className="h-4 w-4 text-primary" />{t("fsMedalCount")}</h3>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(["gold", "silver", "bronze"] as const).map((k) => (
+                      <Card key={k} className="p-3 text-center">
+                        <div className="text-xl">{k === "gold" ? "🥇" : k === "silver" ? "🥈" : "🥉"}</div>
+                        <div className="text-2xl font-bold tabular-nums">{profile.medals.reduce((a, m) => a + m[k], 0)}</div>
+                      </Card>
+                    ))}
+                  </div>
+                  <Card className="divide-y divide-border">
+                    {profile.medals.map((m) => (
+                      <div key={m.event} className="flex items-center gap-2 px-3 py-2.5 text-sm">
+                        <span className="flex-1 min-w-0 break-words">{m.event}</span>
+                        <span className="tabular-nums text-muted-foreground whitespace-nowrap">
+                          {m.gold > 0 && <span className="ml-2">🥇{m.gold}</span>}
+                          {m.silver > 0 && <span className="ml-2">🥈{m.silver}</span>}
+                          {m.bronze > 0 && <span className="ml-2">🥉{m.bronze}</span>}
+                        </span>
+                        <span className="font-semibold tabular-nums w-8 text-right" title={t("fsTotal")}>{m.total}</span>
+                      </div>
+                    ))}
+                  </Card>
+                </section>
+              )}
+
+              {profile && profile.results.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="text-sm font-semibold flex items-center gap-1.5"><ListOrdered className="h-4 w-4 text-primary" />{t("fsResultList")}</h3>
+                  <Card className="divide-y divide-border">
+                    {(showAll ? profile.results : profile.results.slice(0, 10)).map((r, i) => (
+                      <div key={`${r.year}-${r.tournament}-${i}`} className="flex items-center gap-3 px-3 py-2.5 text-sm">
+                        <span className="w-8 text-center text-lg shrink-0">{placeMark(r.place)}</span>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium break-words leading-tight">{r.tournament}</p>
+                          <p className="text-xs text-muted-foreground">{[r.city, r.weight, r.category].filter(Boolean).join(" · ")}</p>
+                        </div>
+                        <span className="text-xs text-muted-foreground tabular-nums shrink-0">{r.year}</span>
+                      </div>
+                    ))}
+                  </Card>
+                  {!showAll && profile.results.length > 10 && (
+                    <Button variant="outline" className="w-full h-11" onClick={() => setShowAll(true)}>
+                      {t("fsShowAll")} ({profile.results.length})
+                    </Button>
+                  )}
+                </section>
+              )}
+
+              <Button asChild variant="outline" className="w-full min-h-11 h-auto whitespace-normal py-2">
+                <a href={open.profileUrl} target="_blank" rel="noopener noreferrer"><Medal className="h-4 w-4 mr-1.5" />{t("fsProfile")}</a>
+              </Button>
+              <p className="text-xs text-center text-muted-foreground">{t("fsSource")}</p>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
