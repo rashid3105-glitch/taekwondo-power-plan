@@ -40,7 +40,7 @@ describe("fighter-search data minimisation", () => {
     expect(fetchSource.mock.calls[0][0]).toBe("https://www.taekwondodata.com/person_searchresult.html");
   });
 
-  it("in-app profile returns only medal counts and tournament results, newest first", async () => {
+  it("in-app profile returns medals, results and bouts with opponents, never photos or birth dates", async () => {
     const html = `<img src="cache/img/persons/x.jpg"><p>born 2009-01-01</p>
       <h2 id="ranking">Career Ranking</h2><table><tr><td>senior</td><td>male -68</td><td>51</td></tr></table>
       <h2 class="h" id="erfolge">Medal count</h2><table><thead><tr><th></th></tr></thead><tbody>
@@ -50,7 +50,12 @@ describe("fighter-search data minimisation", () => {
       <tr><td><img src="medal_silver.png"></td><td>2.</td><td>2017</td><td>Austrian Open</td><td>Innsbruck</td><td>-48</td><td>youth</td><!--<td></td>--><td><img></td><td>2.50</td><td>0</td></tr>
       <tr><td><img src="medal_gold.png"></td><td>1.</td><td>2026</td><td>Belgian Open</td><td>Lommel</td><td>-68</td><td>senior</td><td><img></td><td>7.00</td><td>0</td></tr>
       </table>
-      <h2 id="gegner">Rivals and results</h2><table><tr><td colspan="2">Final</td><td>x</td><td><a href="rival.a1.html">RIVAL, Name</a></td><td>1</td><td>:</td><td>2</td></tr></table>`;
+      <h1>CISSE,<br />Cheick</h1>
+      <h2 id="gegner">Rivals and results</h2><table><tr><td colspan="10"><h4>2026</h4></td></tr>
+      <tr class="invert"><td colspan="9"><div><b>Belgian Open</b>,
+      Lommel<br />-68 senior</div></td></tr>
+      <tr><td colspan="2">1/01-Finale</td><td><img></td><td><a href="rival.a1.html">RIVAL, Name</a></td><td>2</td><td>:</td><td>1</td><td>CISSE, Cheick</td><td><img></td></tr>
+      <tr><td colspan="2">1/02-Finale</td><td><img></td><td>CISSE, Cheick</td><td colspan="3"><i>unknown</i></td><td><a href="o.a2.html">OTHER, Fighter</a></td><td><img></td></tr></table>`;
     const fetchSource = vi.fn().mockResolvedValue(new Response(html));
     const response = await loadHandler(fetchSource)({ profile: "cisse-cheick.a123.html" });
     expect(response.status).toBe(200);
@@ -59,6 +64,10 @@ describe("fighter-search data minimisation", () => {
       results: [
         { place: 1, year: 2026, tournament: "Belgian Open", city: "Lommel", weight: "-68", category: "senior" },
         { place: 2, year: 2017, tournament: "Austrian Open", city: "Innsbruck", weight: "-48", category: "youth" },
+      ],
+      fights: [
+        { year: 2026, tournament: "Belgian Open, Lommel · -68 senior", round: "1/01-Finale", opponent: "RIVAL, Name", won: false, score: "1:2" },
+        { year: 2026, tournament: "Belgian Open, Lommel · -68 senior", round: "1/02-Finale", opponent: "OTHER, Fighter", won: true, score: null },
       ],
     });
     expect(fetchSource.mock.calls[0][0]).toBe("https://www.taekwondodata.com/cisse-cheick.a123.html");
