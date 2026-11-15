@@ -97,7 +97,7 @@ function Shell({ matches, update, onCreate, onDelete, readOnly, cloud }: {
         {open ? (
           <Studio match={open} onBack={() => setOpenId(null)} onChange={readOnly ? () => toast.error(t("readOnly")) : update} />
         ) : (
-          <Hub matches={matches} onOpen={setOpenId} onNew={() => (readOnly ? toast.error(t("readOnly")) : setNewOpen(true))} onBack={() => navigate(-1)} onDelete={onDelete} />
+          <Hub matches={matches} onOpen={setOpenId} onNew={() => (readOnly ? toast.error(t("readOnly")) : matches.length >= MAX_MATCHES_PER_ATHLETE ? toast.error(t("matchLimit")) : setNewOpen(true))} onBack={() => navigate(-1)} onDelete={onDelete} />
         )}
       </div>
       <NewMatchDialog open={newOpen} onOpenChange={setNewOpen} onCreate={async (m, file) => { await onCreate(m, file); setOpenId(m.id); }} />
@@ -134,6 +134,8 @@ function LocalAnalyzer() {
 }
 
 // Saved online and tied to the athlete (match_videos.pro_analysis). Only coaches can write.
+export const MAX_MATCHES_PER_ATHLETE = 5;
+
 function CloudAnalyzer({ athleteParam }: { athleteParam: string }) {
   const t = useMatchLabT();
   const [matches, setMatches] = useState<Match[]>([]);
@@ -180,6 +182,8 @@ function CloudAnalyzer({ athleteParam }: { athleteParam: string }) {
 
   const onCreate = async (m: Match, file: File | null) => {
     if (!ctx) return;
+    const { count } = await supabase.from("match_videos").select("id", { count: "exact", head: true }).eq("athlete_id", ctx.athlete).not("pro_analysis", "is", null);
+    if ((count ?? matches.length) >= MAX_MATCHES_PER_ATHLETE) { toast.error(t("matchLimit")); return; }
     let path = "";
     if (file) {
       path = `${ctx.me}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
@@ -244,8 +248,14 @@ function Hub({ matches, onOpen, onNew, onBack, onDelete }: { matches: Match[]; o
           <h1 className="text-2xl md:text-3xl font-black tracking-tight">{t("title")}</h1>
           <p className="text-muted-foreground mt-1">{t("subtitle")}</p>
         </div>
-        <Button className="h-11" onClick={onNew}><Plus className="h-4 w-4 me-1" />{t("newAnalysis")}</Button>
+        <div className="flex flex-col items-start md:items-end gap-1">
+          <Button className="h-11" onClick={onNew} disabled={matches.length >= MAX_MATCHES_PER_ATHLETE}><Plus className="h-4 w-4 me-1" />{t("newAnalysis")}</Button>
+          <span className="text-xs text-muted-foreground">{t("matchesUsed").replace("{n}", String(Math.min(matches.length, MAX_MATCHES_PER_ATHLETE)))}</span>
+        </div>
       </div>
+      {matches.length >= MAX_MATCHES_PER_ATHLETE && (
+        <div role="status" className="rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">{t("matchLimit")}</div>
+      )}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {kpis.map(([l, v]) => (
           <Card key={l}><CardContent className="p-4"><div className="text-3xl font-black">{v}</div><div className="text-xs text-muted-foreground uppercase tracking-wide">{l}</div></CardContent></Card>
