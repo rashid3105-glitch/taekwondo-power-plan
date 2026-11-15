@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { ArrowLeft, Brain, Check, Pencil, Save, FileDown, RefreshCw, Plus, Sparkles, Trash2, Upload, X, Target, Shield, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { compressMatchVideo, formatMB, shouldCompress } from "@/lib/videoCompression";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -294,11 +295,20 @@ function Hub({ matches, onOpen, onNew, onBack, onDelete }: { matches: Match[]; o
 function NewMatchDialog({ open, onOpenChange, onCreate }: { open: boolean; onOpenChange: (o: boolean) => void; onCreate: (m: Match, file: File | null) => Promise<void> | void }) {
   const t = useMatchLabT();
   const [f, setF] = useState({ title: "", red: "", blue: "", date: new Date().toISOString().slice(0, 10), weight: WEIGHTS[3], rounds: 3 });
-  const [file, setFile] = useState<File | null>(null);
+  const [rawFile, setFile] = useState<File | null>(null);
   const ok = f.title && f.red && f.blue;
   const [loading, setLoading] = useState(false);
+  const [compressPct, setCompressPct] = useState<number | null>(null);
   const submit = async () => {
     let videoUrl: string | undefined;
+    let file = rawFile;
+    if (file && shouldCompress(file.size)) {
+      setCompressPct(0);
+      const before = file.size;
+      file = await compressMatchVideo(file, setCompressPct);
+      setCompressPct(null);
+      if (file.size < before) toast.success(t("compressedFromTo").replace("{from}", formatMB(before)).replace("{to}", formatMB(file.size)));
+    }
     if (file) {
       setLoading(true);
       videoUrl = URL.createObjectURL(file);
@@ -318,6 +328,7 @@ function NewMatchDialog({ open, onOpenChange, onCreate }: { open: boolean; onOpe
   };
   return (
     <>
+    {compressPct !== null && <LogoLoader label={`${t("compressing")} ${compressPct}%`} />}
     {loading && <LogoLoader label={t("uploading")} />}
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -341,14 +352,14 @@ function NewMatchDialog({ open, onOpenChange, onCreate }: { open: boolean; onOpe
           </div>
           <label className="flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 cursor-pointer hover:border-primary">
             <Upload className="h-6 w-6 text-muted-foreground" />
-            <span className="text-sm font-medium">{file ? file.name : t("video")}</span>
+            <span className="text-sm font-medium">{rawFile ? `${rawFile.name} · ${formatMB(rawFile.size)}` : t("video")}</span>
             <span className="text-xs text-muted-foreground text-center">{t("videoHint")}</span>
             <input type="file" accept="video/*" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </label>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
-          <Button disabled={!ok || loading} onClick={submit}>{t("start")}</Button>
+          <Button disabled={!ok || loading || compressPct !== null} onClick={submit}>{t("start")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
