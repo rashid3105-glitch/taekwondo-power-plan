@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { ArrowLeft, Search, Loader2, Medal, ListOrdered, UserSearch, Trophy, X } from "lucide-react";
+import { ArrowLeft, Search, Loader2, Medal, ListOrdered, UserSearch, Trophy, X, Swords } from "lucide-react";
 
 // TaekwondoData nation code (ISO numeric) → ISO alpha-2
 const NATIONS: [string, string][] = [
@@ -22,7 +22,8 @@ const flag = (a2: string) => String.fromCodePoint(...[...a2].map((c) => 127397 +
 interface Fighter { name: string; role: string; country: string | null; profileUrl: string; }
 interface MedalRow { event: string; gold: number; silver: number; bronze: number; total: number; }
 interface ResultRow { place: number; year: number; tournament: string; city: string; weight: string; category: string; }
-interface FighterProfile { medals: MedalRow[]; results: ResultRow[]; }
+interface FightRow { year: number; tournament: string; round: string; opponent: string; won: boolean; score: string | null; }
+interface FighterProfile { medals: MedalRow[]; results: ResultRow[]; fights: FightRow[]; }
 const placeMark = (p: number) => (p === 1 ? "🥇" : p === 2 ? "🥈" : p === 3 ? "🥉" : `${p}.`);
 
 export default function FighterSearch() {
@@ -40,14 +41,15 @@ export default function FighterSearch() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileError, setProfileError] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [showAllFights, setShowAllFights] = useState(false);
 
   async function openProfile(f: Fighter) {
-    setOpen(f); setProfile(null); setProfileError(false); setShowAll(false); setProfileLoading(true);
+    setOpen(f); setProfile(null); setProfileError(false); setShowAll(false); setShowAllFights(false); setProfileLoading(true);
     const slug = f.profileUrl.split("/").pop() ?? "";
     const { data, error: err } = await supabase.functions.invoke("fighter-search", { body: { sport: sport.slug, profile: slug } });
     setProfileLoading(false);
     if (err || data?.error) { setProfileError(true); return; }
-    setProfile({ medals: data.medals ?? [], results: data.results ?? [] });
+    setProfile({ medals: data.medals ?? [], results: data.results ?? [], fights: data.fights ?? [] });
   }
 
   let names: Intl.DisplayNames | null = null;
@@ -154,7 +156,7 @@ export default function FighterSearch() {
               {profileLoading && <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>}
               {profileError && <p className="text-sm text-destructive">{t("fsError")}</p>}
 
-              {profile && profile.medals.length === 0 && profile.results.length === 0 && (
+              {profile && profile.medals.length === 0 && profile.results.length === 0 && profile.fights.length === 0 && (
                 <p className="text-sm text-muted-foreground text-center py-6">{t("fsNoData")}</p>
               )}
 
@@ -203,6 +205,32 @@ export default function FighterSearch() {
                   {!showAll && profile.results.length > 10 && (
                     <Button variant="outline" className="w-full h-11" onClick={() => setShowAll(true)}>
                       {t("fsShowAll")} ({profile.results.length})
+                    </Button>
+                  )}
+                </section>
+              )}
+
+              {profile && profile.fights.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="text-sm font-semibold flex items-center gap-1.5"><Swords className="h-4 w-4 text-primary" />{t("fsFights")}</h3>
+                  <Card className="divide-y divide-border">
+                    {(showAllFights ? profile.fights : profile.fights.slice(0, 10)).map((f, i) => (
+                      <div key={`${f.year}-${i}`} className="flex items-center gap-3 px-3 py-2.5 text-sm">
+                        <Badge variant={f.won ? "default" : "secondary"} className="w-8 justify-center shrink-0">{f.won ? t("fsWinShort") : t("fsLossShort")}</Badge>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium break-words leading-tight">{t("fsVs")} {displayName(f.opponent)}</p>
+                          <p className="text-xs text-muted-foreground break-words">{[f.round, f.tournament].filter(Boolean).join(" · ")}</p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          {f.score && <p className="font-semibold tabular-nums">{f.score}</p>}
+                          <p className="text-xs text-muted-foreground tabular-nums">{f.year}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </Card>
+                  {!showAllFights && profile.fights.length > 10 && (
+                    <Button variant="outline" className="w-full h-11" onClick={() => setShowAllFights(true)}>
+                      {t("fsShowAll")} ({profile.fights.length})
                     </Button>
                   )}
                 </section>
