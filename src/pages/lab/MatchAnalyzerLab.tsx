@@ -353,7 +353,7 @@ function NewMatchDialog({ open, onOpenChange, onCreate }: { open: boolean; onOpe
           <label className="flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 cursor-pointer hover:border-primary">
             <Upload className="h-6 w-6 text-muted-foreground" />
             <span className="text-sm font-medium">{rawFile ? `${rawFile.name} · ${formatMB(rawFile.size)}` : t("video")}</span>
-            <span className="text-xs text-muted-foreground text-center">{t("videoHint")}</span>
+            <span className="text-xs text-muted-foreground text-center">{t("videoHintCompress")}</span>
             <input type="file" accept="video/*" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </label>
         </div>
