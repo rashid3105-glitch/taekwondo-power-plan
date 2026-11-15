@@ -11,7 +11,7 @@ const Body = z.object({
   nation: z.string().regex(/^(\d{3}|ALLNATIONS)$/).default("ALLNATIONS"),
 }).refine((b) => b.firstname.length + b.surname.length >= 2, { message: "name_required" });
 // In-app profile: only public competition results (medal count + tournament results).
-// Never photos, birth dates, gender, rankings (gendered divisions) or rival names.
+// Never photos, birth dates, gender or rankings (gendered divisions). Opponent names allowed in bouts (user request 15 Nov 2026).
 const ProfileBody = z.object({
   sport: z.string().default("taekwondo"),
   profile: z.string().regex(/^[a-z0-9-]+\.[a-z0-9]+\.html$/i),
@@ -61,7 +61,46 @@ function parseProfile(html: string) {
     }
   }
   results.sort((a, b) => b.year - a.year);
-  return { medals, results };
+
+  const fights: { year: number; tournament: string; round: string; opponent: string; won: boolean; score: string | null }[] = [];
+  const h1 = html.match(/<h1>([\s\S]*?)<\/h1>/i);
+  const self = h1 ? decode(h1[1].replace(/<br\s*\/?>/gi, " ")).replace(/\s+/g, " ").toLowerCase() : "";
+  const fStart = html.search(/>\s*Rivals and results\s*<\/h2>/i);
+  if (fStart >= 0) {
+    const rest = html.slice(fStart + 10);
+    const end = rest.search(/<h2[\s>]/i);
+    const block = end >= 0 ? rest.slice(0, end) : rest;
+    let year = 0, tournament = "";
+    for (const row of block.split(/<tr[^>]*>/i).slice(1)) {
+      const y = row.match(/<h4>\s*(\d{4})\s*<\/h4>/i);
+      if (y) { year = parseInt(y[1], 10); continue; }
+      const tm = row.match(/<div[^>]*>\s*<b>([\s\S]*?)<\/b>([\s\S]*?)<\/div>/i);
+      if (tm) {
+        const extra = decode(tm[2].replace(/<br\s*\/?>/gi, " · ")).replace(/^[\s,]+/, "").replace(/\s+/g, " ");
+        tournament = (decode(tm[1]) + (extra ? `, ${extra}` : "")).slice(0, 160);
+        continue;
+      }
+      const raw = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => m[1]);
+      const c = raw.map(decode);
+      if (c.length < 6 || !year) continue;
+      const round = c[0];
+      const winnerRaw = raw[2], loserRaw = raw[raw.length - 2];
+      const winner = c[2], loser = c[c.length - 2];
+      if (!winner || !loser) continue;
+      const norm = (n: string) => n.replace(/,/g, "").replace(/\s+/g, " ").toLowerCase();
+      let won: boolean;
+      if (self && norm(winner) === norm(self)) won = true;
+      else if (self && norm(loser) === norm(self)) won = false;
+      else won = !/<a\s/i.test(winnerRaw) && /<a\s/i.test(loserRaw);
+      const mid = c.slice(3, c.length - 2).filter(Boolean);
+      const score = mid.length === 3 && mid[1] === ":" ? `${mid[0]}:${mid[2]}` : null;
+      fights.push({ year, tournament, round: round.slice(0, 30), opponent: (won ? loser : winner).slice(0, 80), won,
+        score: score && !won ? score.split(":").reverse().join(":") : score });
+      if (fights.length >= 400) break;
+    }
+  }
+  fights.sort((a, b) => b.year - a.year);
+  return { medals, results, fights };
 }
 
 const decode = (s: string) =>
