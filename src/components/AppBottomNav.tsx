@@ -16,6 +16,8 @@ import { usePostTrainingLog } from "@/hooks/usePostTrainingLog";
 import { useCoachLogCount } from "@/hooks/useCoachLogCount";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useTaekwondoRulesAccess } from "@/hooks/useTaekwondoRulesAccess";
+import { isRulesSeen } from "@/lib/taekwondoRulesAccess";
 
 // Paths that should NOT show the persistent bottom nav.
 // Public marketing / auth / onboarding only — every signed-in surface keeps
@@ -47,6 +49,9 @@ export function AppBottomNav() {
   const { count: logCount } = useCoachLogCount(labEnabled && coachModeActive);
   const [meOpen, setMeOpen] = useState(false);
   const { isModuleEnabled, loading: modulesLoading } = useAthleteModuleAccess();
+  // Red "new" dot for the competition rules in the library — taekwondo clubs only,
+  // until the rules page has been opened once on this device.
+  const rulesDot = useTaekwondoRulesAccess() === "allowed" && !isRulesSeen();
 
   const path = location.pathname;
   const hidden =
@@ -92,6 +97,7 @@ export function AppBottomNav() {
     iconClassName: "text-muted-foreground",
     active: meOpen,
     badge: coachMode && labEnabled ? logCount : 0,
+    dot: rulesDot,
     onClick: () => setMeOpen(true),
   };
 
@@ -111,7 +117,7 @@ export function AppBottomNav() {
         moreItem,
       ];
 
-  type MoreLink = { key: string; label: string; icon: typeof Home; to: string; badge?: number };
+  type MoreLink = { key: string; label: string; icon: typeof Home; to: string; badge?: number; dot?: boolean };
   const accountLinks: MoreLink[] = [
     { key: "profile", label: t("profile") || "Profil", icon: UserIcon, to: "/profile" },
     ...(hasCoachRole
@@ -127,7 +133,7 @@ export function AppBottomNav() {
           ...(labEnabled ? [{ key: "logs", label: t("labLogsNav"), icon: ClipboardList, to: "/coach/logs", badge: logCount }] : []),
           { key: "tests", label: t("navTestSessions"), icon: Timer, to: "/coach/testing/sessions" },
           { key: "mental", label: t("navMentalReview"), icon: Brain, to: "/coach/mental" },
-          { key: "library", label: t("library"), icon: BookOpen, to: "/library" },
+          { key: "library", label: t("library"), icon: BookOpen, to: "/library", dot: rulesDot },
         ] },
         { title: t("navClubAdmin"), links: [
           { key: "consents", label: t("navConsents"), icon: ShieldCheck, to: "/coach/consents" },
@@ -144,7 +150,7 @@ export function AppBottomNav() {
           ...(on("rehab") ? [{ key: "rehab", label: t("injuryRehabPlan"), icon: HeartPulse, to: "/dashboard?tab=rehab" }] : []),
           { key: "health", label: t("healthNav"), icon: Heart, to: "/health" },
           ...(matchAnalysisEnabled ? [{ key: "video", label: t("hubMatchTitle") || "Video", icon: VideoIcon, to: "/match-analysis/me" }] : []),
-          { key: "library", label: t("library"), icon: BookOpen, to: "/library" },
+          { key: "library", label: t("library"), icon: BookOpen, to: "/library", dot: rulesDot },
         ] },
         { title: t("navAccount"), links: accountLinks },
       ];
@@ -159,7 +165,7 @@ export function AppBottomNav() {
         )}
       >
         <div className="flex items-stretch justify-around px-1 pt-1.5">
-          {items.map(({ key, label, icon: Icon, active, onClick, iconClassName, badge }) => (
+          {items.map(({ key, label, icon: Icon, active, onClick, iconClassName, badge, ...rest }) => (
             <button
               key={key}
               onClick={() => {
@@ -180,6 +186,9 @@ export function AppBottomNav() {
                     {badge > 9 ? "9+" : badge}
                   </span>
                 )}
+                {!(badge > 0) && "dot" in rest && rest.dot && (
+                  <span aria-hidden className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-destructive" />
+                )}
               </span>
               <span className="text-[9px] font-semibold uppercase tracking-wide leading-tight truncate max-w-full">{label}</span>
             </button>
@@ -197,7 +206,7 @@ export function AppBottomNav() {
               <section key={sec.title}>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2">{sec.title}</p>
                 <div className="grid grid-cols-3 gap-2">
-                  {sec.links.map(({ key, label, icon: Icon, to, badge }) => (
+                  {sec.links.map(({ key, label, icon: Icon, to, badge, dot }) => (
                     <button
                       key={key}
                       type="button"
@@ -209,6 +218,9 @@ export function AppBottomNav() {
                       <span className="text-[11px] font-semibold text-foreground leading-tight">{label}</span>
                       {!!badge && badge > 0 && (
                         <span className="absolute right-1.5 top-1.5 min-w-[16px] h-4 px-1 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">{badge > 9 ? "9+" : badge}</span>
+                      )}
+                      {dot && !badge && (
+                        <span aria-hidden className="absolute right-2 top-2 h-2 w-2 rounded-full bg-destructive" />
                       )}
                     </button>
                   ))}

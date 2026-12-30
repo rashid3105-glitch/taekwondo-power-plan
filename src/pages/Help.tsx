@@ -15,6 +15,7 @@ import { PageMeta } from "@/components/PageMeta";
 
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
+import { useTaekwondoRulesAccess } from "@/hooks/useTaekwondoRulesAccess";
 
 type TopicKey =
   | "helpProfile" | "helpSeasonPlan" | "helpSeasonCalendar" | "helpWearables" | "helpCoachFeedback"
@@ -26,7 +27,7 @@ type TopicKey =
   | "helpConsents" | "helpAttendance" | "helpDeleteAthlete" | "helpCoachMentalReview"
   | "helpSubscription" | "helpSecurity" | "helpDeleteAccount" | "helpNotifications"
   | "helpTodayCard" | "helpRunning" | "helpCompetitions" | "helpCoachChecklist"
-  | "helpFormCurve" | "helpModuleAccess" | "helpSurveys" | "helpTeamTests" | "helpCompliance" | "helpClubAssessment" | "helpWeightPlanner" | "helpNutritionFaq";
+  | "helpRules" | "helpFormCurve" | "helpModuleAccess" | "helpSurveys" | "helpTeamTests" | "helpCompliance" | "helpClubAssessment" | "helpWeightPlanner" | "helpNutritionFaq";
 
 type Topic = { key: TopicKey; icon: typeof UserCircle; isNew?: boolean };
 
@@ -65,6 +66,7 @@ const TOPICS: Record<TopicKey, Topic> = {
   helpTodayCard: { key: "helpTodayCard", icon: Clock, isNew: true },
   helpRunning: { key: "helpRunning", icon: Footprints, isNew: true },
   helpCompetitions: { key: "helpCompetitions", icon: Trophy, isNew: true },
+  helpRules: { key: "helpRules", icon: Scale, isNew: true },
   helpCoachChecklist: { key: "helpCoachChecklist", icon: ListChecks, isNew: true },
   helpFormCurve: { key: "helpFormCurve", icon: Activity, isNew: true },
   helpModuleAccess: { key: "helpModuleAccess", icon: LayoutGrid, isNew: true },
@@ -87,7 +89,7 @@ type SectionDef = {
   topics: TopicKey[];
 };
 
-const SECTIONS: SectionDef[] = [
+const ALL_SECTIONS: SectionDef[] = [
   {
     id: "training",
     titleKey: "helpSectionTraining",
@@ -95,7 +97,7 @@ const SECTIONS: SectionDef[] = [
     chipBg: "bg-primary",
     chipFg: "text-primary-foreground",
     accent: "bg-primary",
-    topics: ["helpTodayCard", "helpTrainingPlan", "helpSeasonPlan", "helpRunning", "helpPhysicalTesting", "helpCompetitions", "helpMatchAnalysis", "helpMatchReport", "helpProgress", "helpFormCurve"],
+    topics: ["helpTodayCard", "helpTrainingPlan", "helpSeasonPlan", "helpRunning", "helpPhysicalTesting", "helpCompetitions", "helpRules", "helpMatchAnalysis", "helpMatchReport", "helpProgress", "helpFormCurve"],
   },
   {
     id: "health",
@@ -163,6 +165,14 @@ export default function Help() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [showAllChangelog, setShowAllChangelog] = useState(false);
+  // The competition rules topic is only for taekwondo clubs.
+  const showRulesTopic = useTaekwondoRulesAccess() === "allowed";
+  const SECTIONS = useMemo(
+    () => showRulesTopic
+      ? ALL_SECTIONS
+      : ALL_SECTIONS.map((s) => ({ ...s, topics: s.topics.filter((k) => k !== "helpRules") })),
+    [showRulesTopic],
+  );
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -236,7 +246,7 @@ export default function Help() {
       });
     });
     return all;
-  }, [isSearching, q]);
+  }, [isSearching, q, SECTIONS]);
 
   const scrollToSection = (id: string) => {
     document.getElementById(`help-section-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -545,6 +555,7 @@ export default function Help() {
 // Build numbers start at v1.0.0 on 2026-05-29 (first build with semantic versioning).
 // MINOR bumps for new features, PATCH bumps for small tweaks/fixes. Older releases left unversioned.
 const CHANGELOG: { dateKey: string; entries: string[]; build?: string }[] = [
+  { dateKey: "changelog_2026_12_30", entries: ["changelogRules"] },
   { dateKey: "outreachTitle", entries: ["changelogOutreach"] },
   { dateKey: "changelog_2026_10_18", entries: ["changelogPublicLight"] },
   { dateKey: "changelog_2026_09_29", entries: ["changelogEntry260"], build: "v1.5.76" },

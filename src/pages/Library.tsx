@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { AppFooter } from "@/components/AppFooter";
 import { Watermark } from "@/components/Watermark";
 import { ExerciseLibrary } from "@/components/ExerciseLibrary";
@@ -11,7 +11,9 @@ import { HiitLibrary } from "@/components/HiitLibrary";
 import { SupplementChecker } from "@/components/SupplementChecker";
 import { DrillLibrary } from "@/components/DrillLibrary";
 import { RunningLibrary } from "@/components/RunningLibrary";
-import { Dumbbell, Brain, UtensilsCrossed, ClipboardList, ArrowLeft, BookOpen, Zap, Scale, ShieldCheck, Swords, Footprints } from "lucide-react";
+import { TaekwondoRules } from "@/components/TaekwondoRules";
+import { useTaekwondoRulesAccess } from "@/hooks/useTaekwondoRulesAccess";
+import { Dumbbell, Brain, UtensilsCrossed, ClipboardList, ArrowLeft, BookOpen, Zap, Scale, ShieldCheck, Swords, Footprints, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,6 +30,7 @@ const TITLE_KEYS: Record<string, TranslationKey> = {
   hiit: "libHiitLabel",
   supplement: "libSupplementLabel",
   drills: "drillsTitle",
+  rules: "libRulesLabel",
 };
 
 const ICONS: Record<string, typeof Dumbbell> = {
@@ -39,6 +42,7 @@ const ICONS: Record<string, typeof Dumbbell> = {
   hiit: Zap,
   supplement: ShieldCheck,
   drills: Swords,
+  rules: Scale,
 };
 
 const COLORS: Record<string, string> = {
@@ -50,6 +54,7 @@ const COLORS: Record<string, string> = {
   hiit: "text-destructive",
   supplement: "text-emerald-500",
   drills: "text-amber-500",
+  rules: "text-violet-500",
 };
 
 type NutritionView = "home" | "weight" | "recipes";
@@ -60,6 +65,7 @@ export default function Library({ forcedSection }: { forcedSection?: string } = 
   const navigate = useNavigate();
   const { t, locale } = useLanguage();
   const { profile: sportProfile } = useMySportProfile();
+  const rulesAccess = useTaekwondoRulesAccess();
   const Icon = ICONS[section || ""] || BookOpen;
   const titleKey = TITLE_KEYS[section || ""];
 
@@ -135,6 +141,9 @@ export default function Library({ forcedSection }: { forcedSection?: string } = 
     }
   };
 
+  // Competition rules are taekwondo only. Never redirect while the sport is still loading.
+  if (section === "rules" && rulesAccess === "denied") return <Navigate to="/library" replace />;
+
   return (
     <div className="min-h-screen bg-background relative">
       <Watermark />
@@ -160,6 +169,7 @@ export default function Library({ forcedSection }: { forcedSection?: string } = 
         {section === "hiit" && <HiitLibrary />}
         {section === "supplement" && <SupplementChecker />}
         {section === "drills" && <DrillLibrary />}
+        {section === "rules" && (rulesAccess === "allowed" ? <TaekwondoRules /> : <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>)}
 
         {section === "nutrition" && nutritionView === "home" && (
           <div className="grid gap-4">

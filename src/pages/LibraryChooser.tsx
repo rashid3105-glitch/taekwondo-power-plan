@@ -1,13 +1,15 @@
 import { useNavigate } from "react-router-dom";
 import { AppFooter } from "@/components/AppFooter";
 import { Watermark } from "@/components/Watermark";
-import { Dumbbell, Brain, UtensilsCrossed, ClipboardList, ArrowLeft, BookOpen, Zap, ShieldCheck, FileText, Swords, Footprints } from "lucide-react";
+import { Dumbbell, Brain, UtensilsCrossed, ClipboardList, ArrowLeft, BookOpen, Zap, ShieldCheck, FileText, Swords, Footprints, Scale } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { useRole } from "@/contexts/RoleContext";
 import type { TranslationKey } from "@/i18n/translations";
 import { useMySportProfile } from "@/hooks/useMySportProfile";
 import { drillsLabel } from "@/lib/sportTerms";
+import { useTaekwondoRulesAccess } from "@/hooks/useTaekwondoRulesAccess";
+import { isRulesSeen } from "@/lib/taekwondoRulesAccess";
 
 const libraries: {
   id: string;
@@ -19,6 +21,7 @@ const libraries: {
   { id: "exercise", labelKey: "libExerciseLabel", descKey: "libExerciseDesc", icon: Dumbbell, color: "text-primary" },
   { id: "running", labelKey: "libRunningLabel", descKey: "libRunningDesc", icon: Footprints, color: "text-sky-500" },
   { id: "drills", labelKey: "libDrillsLabel", descKey: "libDrillsDesc", icon: Swords, color: "text-amber-500" },
+  { id: "rules", labelKey: "libRulesLabel", descKey: "libRulesDesc", icon: Scale, color: "text-violet-500" },
   { id: "mental", labelKey: "libMentalLabel", descKey: "libMentalDesc", icon: Brain, color: "text-tab-mental" },
   { id: "nutrition", labelKey: "libNutritionLabel", descKey: "libNutritionDesc", icon: UtensilsCrossed, color: "text-tab-nutrition" },
   { id: "testing", labelKey: "libTestingLabel", descKey: "libTestingDesc", icon: ClipboardList, color: "text-primary" },
@@ -31,10 +34,14 @@ export default function LibraryChooser() {
   const { t, locale } = useLanguage();
   const { profile: sportProfile } = useMySportProfile();
   const { hasCoachRole } = useRole();
+  // Competition rules are taekwondo only; hidden until the sport is known.
+  const showRules = useTaekwondoRulesAccess() === "allowed";
+  const baseLibraries = libraries.filter((l) => l.id !== "rules" || showRules);
+  const rulesIsNew = showRules && !isRulesSeen();
 
   const visibleLibraries = hasCoachRole
     ? [
-        ...libraries,
+        ...baseLibraries,
         {
           id: "reports",
           labelKey: "libReportsLabel" as TranslationKey,
@@ -50,7 +57,7 @@ export default function LibraryChooser() {
           color: "text-primary",
         },
       ]
-    : libraries;
+    : baseLibraries;
 
 
   return (
@@ -79,8 +86,11 @@ export default function LibraryChooser() {
             <button
               key={lib.id}
               onClick={() => navigate(`/library/${lib.id}`)}
-              className="flex items-center gap-4 p-5 rounded-xl border border-zinc-800 bg-zinc-900/50 hover:bg-zinc-800/80 hover:border-zinc-700 transition-all cursor-pointer text-left"
+              className="relative flex items-center gap-4 p-5 rounded-xl border border-zinc-800 bg-zinc-900/50 hover:bg-zinc-800/80 hover:border-zinc-700 transition-all cursor-pointer text-left"
             >
+              {lib.id === "rules" && rulesIsNew && (
+                <span aria-hidden className="absolute top-2 end-2 h-2 w-2 rounded-full bg-destructive" />
+              )}
               <div className="h-12 w-12 rounded-lg bg-zinc-950/60 border border-zinc-800 flex items-center justify-center shrink-0">
                 <lib.icon className={`h-6 w-6 ${lib.color}`} />
               </div>

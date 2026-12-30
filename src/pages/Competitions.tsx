@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +19,7 @@ import { useLanguage } from "@/i18n/LanguageContext";
 import { useActiveClub } from "@/contexts/ActiveClubContext";
 import { isHealthConsentError, useHealthConsent } from "@/lib/healthConsent";
 import { HealthConsentNotice } from "@/components/HealthConsentNotice";
+import { useTaekwondoRulesAccess } from "@/hooks/useTaekwondoRulesAccess";
 
 interface Competition {
   id: string;
@@ -40,6 +41,7 @@ export default function Competitions() {
   const { t, locale } = useLanguage();
   const { activeClubId } = useActiveClub();
   const { profile: fsSport } = useMySportProfile();
+  const rulesAccess = useTaekwondoRulesAccess();
   const [comps, setComps] = useState<Competition[]>([]);
   const [pastComps, setPastComps] = useState<Competition[]>([]);
   const [reflectedIds, setReflectedIds] = useState<Set<string>>(new Set());
@@ -193,6 +195,12 @@ export default function Competitions() {
           <h1 className="text-2xl font-bold flex items-center gap-2 flex-1"><Trophy className="h-6 w-6 text-primary" /> {t("competitionsTitle")}</h1>
           {fsSport.slug === "taekwondo" && <Button variant="outline" size="sm" onClick={() => navigate("/fighter-search")} title={t("fsTitle")}><UserSearch className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">{t("fsTitle")}</span></Button>}
         </div>
+
+        {rulesAccess === "allowed" && (
+          <Link to="/library/rules" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+            <Scale className="h-4 w-4" /> {t("compSeeRules")}
+          </Link>
+        )}
 
         {/* Past competitions promoted to top when something needs reflection */}
         {hasUnreflectedPast && <PastCompetitionsSection />}
