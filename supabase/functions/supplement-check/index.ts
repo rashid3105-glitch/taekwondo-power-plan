@@ -42,7 +42,7 @@ const worstFlag = (flags: Flag[]): Flag => {
 };
 
 // =====================================================================
-// WADA 2026 Prohibited List reference.
+// WADA 2027 Prohibited List reference (valid from 1 January 2027).
 // MUST be reviewed and updated yearly when WADA publishes a new list
 // (typically late September, effective Jan 1 the following year).
 // Source: https://www.wada-ama.org/en/prohibited-list
@@ -50,20 +50,20 @@ const worstFlag = (flags: Flag[]): Flag => {
 // assistant to treat it as authoritative scaffolding and to flag
 // structurally/biologically similar substances even when not named.
 // =====================================================================
-const WADA_2026_CATEGORIES = {
-  S0: { status: "prohibited_always", title: "Ikke-godkendte stoffer", examples: ["stoffer uden myndighedsgodkendelse til human brug (research chemicals)"] },
-  S1: { status: "prohibited_always", title: "Anabole stoffer", examples: ["testosteron og dets estere (cypionat, propionat, enantat m.fl.)", "nandrolon", "stanozolol", "trenbolon", "clenbuterol", "SARMs: ostarine, ligandrol (LGD-4033), RAD-140, andarine, YK-11"], note_2026: "Estere af forbudte anabole er eksplicit forbudt i 2026." },
+const WADA_2027_CATEGORIES = {
+  S0: { status: "prohibited_always", title: "Ikke-godkendte stoffer", examples: ["stoffer uden myndighedsgodkendelse til human brug (research chemicals)", "ikke-godkendte peptider, fx BPC-157"], note: "Peptider er nævnt som eksempler. Et peptid, der ikke er nævnt ved navn, kan stadig være forbudt (S0 eller en anden klasse, fx S2 eller S4)." },
+  S1: { status: "prohibited_always", title: "Anabole stoffer", examples: ["testosteron og dets estere (cypionat, propionat, enantat m.fl.)", "nandrolon", "stanozolol", "trenbolon", "clenbuterol", "SARMs: ostarine, ligandrol (LGD-4033), RAD-140, andarine, YK-11"], note: "Estere af forbudte anabole stoffer er eksplicit forbudt." },
   S2: { status: "prohibited_always", title: "Peptidhormoner, vækstfaktorer og mimetika", examples: ["EPO og EPO-mimetika (inkl. pegmolesatide)", "væksthormon (hGH)", "IGF-1", "hCG (kun mænd)", "LH (kun mænd)"] },
-  S3: { status: "prohibited_always_except_inhaled_limits", title: "Beta-2-agonister", examples: ["salbutamol (inhaleret, max 1600 µg/24t, max 600 µg/8t)", "formoterol (inhaleret, max 54 µg/24t)", "salmeterol (inhaleret, max 200 µg/24t, max 100 µg/8t — 2026-grænse)"], note_2026: "Alle administrationsveje udover specifikt tilladte inhalationer er forbudt." },
-  S4: { status: "prohibited_always", title: "Hormon- og metaboliske modulatorer", examples: ["aromatasehæmmere (anastrozol, letrozol, exemestan)", "SERMs (tamoxifen, clomifen, raloxifen)", "andre anti-østrogener", "meldonium", "insuliner", "alfa-naftoflavon (7,8-benzoflavon) — tilføjet 2026", "BAM15 — tilføjet 2026"], note_2026: "Alfa-naftoflavon og BAM15 er tilføjet 2026; begge er fundet i kosttilskud / research chemicals." },
-  S5: { status: "prohibited_always", title: "Diuretika og maskeringsmidler", examples: ["furosemid", "spironolakton", "probenecid", "hydrochlorothiazid", "acetazolamid", "desmopressin"] },
-  S6: { status: "prohibited_in_competition", title: "Stimulanser", examples: ["amfetamin", "kokain", "methylphenidat", "modafinil", "flmodafinil — tilføjet 2026", "fladrafinil — tilføjet 2026", "DMAA (methylhexanamin)", "DMHA", "efedrin (over grænse)", "ephedrin-analoger"], note_2026: "Modafinil-analoger flmodafinil og fladrafinil er tilføjet 2026 — ofte fundet i kosttilskud." },
+  S3: { status: "prohibited_always_except_inhaled_limits", title: "Beta-2-agonister", examples: ["salbutamol (inhaleret, max 1600 µg/24t, max 600 µg/8t)", "formoterol (inhaleret, max 54 µg/24t, max 36 µg/12t)", "salmeterol (inhaleret, max 200 µg/24t, max 100 µg/8t)", "vilanterol (inhaleret, max 25 µg/24t)"], note: "Alle administrationsveje udover specifikt tilladte inhalationer er forbudt." },
+  S4: { status: "prohibited_always", title: "Hormon- og metaboliske modulatorer", examples: ["aromatasehæmmere (anastrozol, letrozol, exemestan)", "SERMs (tamoxifen, clomifen, raloxifen)", "andre anti-østrogener, fx imlunestrant", "meldonium", "insuliner", "alfa-naftoflavon (7,8-benzoflavon)", "BAM15", "seladelpar (PPAR-delta-agonist)", "SLU-PP-332", "SLU-PP-915"], note: "Alfa-naftoflavon og BAM15 er fundet i kosttilskud / research chemicals. SLU-PP-332 og SLU-PP-915 er metaboliske modulatorer, der virker på den oxidative metabolisme." },
+  S5: { status: "prohibited_always", title: "Diuretika og maskeringsmidler", examples: ["furosemid", "spironolakton", "eplerenon", "finerenon", "probenecid", "hydrochlorothiazid", "acetazolamid", "desmopressin"] },
+  S6: { status: "prohibited_in_competition", title: "Stimulanser", examples: ["amfetamin", "kokain", "methylphenidat", "modafinil", "flmodafinil", "fladrafinil", "DMAA (methylhexanamin)", "DMHA", "efedrin (over grænse)", "ephedrin-analoger"], note: "Modafinil-analogerne flmodafinil og fladrafinil findes ofte i kosttilskud." },
   S7: { status: "prohibited_in_competition", title: "Narkotika", examples: ["morfin", "oxycodon", "fentanyl", "metadon", "heroin", "hydromorfon"] },
-  S8: { status: "prohibited_in_competition", title: "Cannabinoider", examples: ["THC (delta-9-tetrahydrocannabinol)", "syntetiske cannabinoider"], exempt: ["CBD (cannabidiol) er undtaget"] },
-  S9: { status: "prohibited_in_competition_specific_routes", title: "Glukokortikoider", examples: ["prednison", "prednisolon", "dexamethason", "betamethason", "triamcinolon"], note: "Forbudt i konkurrence ved injektion, oral og rektal indgift." },
-  M1: { status: "prohibited_always", title: "Manipulation af blod og blodkomponenter", examples: ["bloddoping (autolog/homolog/heterolog transfusion)", "kunstige iltbærere / hæmoglobinprodukter"], note_2026: "Selve udtagning af blod er nu også forbudt (med få undtagelser). Ny M1.4: ikke-diagnostisk brug af kulilte (CO)." },
+  S8: { status: "prohibited_in_competition", title: "Cannabinoider", examples: ["THC (delta-9-tetrahydrocannabinol)", "stoffer der efterligner THC, fx delta-8-THC, delta-10-THC og HHC (hexahydrocannabinol)", "syntetiske cannabinoider"], note: "CBD (cannabidiol) er i sig selv ikke forbudt, men CBD-produkter udvundet af cannabisplanter kan indeholde THC, som er forbudt. Flag derfor CBD-produkter som \"yellow\", ikke \"green\"." },
+  S9: { status: "prohibited_in_competition_specific_routes", title: "Glukokortikoider", examples: ["prednison", "prednisolon", "dexamethason", "betamethason", "triamcinolon"], note: "Kun forbudt i konkurrence, ved injektion, oral (inkl. bukkal og sublingual) og rektal indgift. Vaginal indgift er tilladt." },
+  M1: { status: "prohibited_always", title: "Manipulation af blod og blodkomponenter", examples: ["bloddoping (autolog/homolog/heterolog transfusion)", "kunstige iltbærere / hæmoglobinprodukter"], note: "Selve udtagning af blod er også forbudt (med få undtagelser). M1.4: ikke-diagnostisk brug af kulilte (CO)." },
   M2: { status: "prohibited_always", title: "Kemisk og fysisk manipulation", examples: ["urinmanipulation / -substitution", "intravenøs infusion over 100 mL/12t uden medicinsk grund"] },
-  M3: { status: "prohibited_always", title: "Gen- og celledoping", examples: ["nukleinsyrer eller analoger der ændrer genomet/genekspression", "brug af normale eller genmodificerede celler"], note_2026: "Cellekomponenter (kerner, mitokondrier, ribosomer) er tilføjet 2026." },
+  M3: { status: "prohibited_always", title: "Gen- og celledoping", examples: ["nukleinsyrer eller analoger der ændrer genomet/genekspression", "brug af normale eller genmodificerede celler", "cellekomponenter (kerner, mitokondrier, ribosomer)"] },
   P1: { status: "prohibited_in_specific_sports", title: "Betablokkere", examples: ["propranolol", "atenolol", "metoprolol", "bisoprolol"], note: "Forbudt i specifikke sportsgrene (bueskydning, skydning, golf m.fl.). Taekwondo er IKKE på listen." },
 } as const;
 
@@ -75,17 +75,19 @@ const buildSystemPrompt = (band: AgeBand) => {
       ? "The athlete is 13-17. Use clear, concrete Danish that a teenager understands, neither childish nor scary."
       : "The athlete is an adult. Use clear professional Danish.";
 
-  return `You are an anti-doping knowledge assistant for taekwondo athletes. You screen a supplement or medicine against the WADA 2026 Prohibited List.
+  return `You are an anti-doping knowledge assistant for taekwondo athletes. You screen a supplement or medicine against the WADA 2027 Prohibited List (valid from 1 January 2027).
 
 ${audience}
 
 AUTHORITATIVE REFERENCE — use this as the scaffolding for every assessment:
-${JSON.stringify(WADA_2026_CATEGORIES)}
+${JSON.stringify(WADA_2027_CATEGORIES)}
 
 ASSESSMENT RULES:
 - Map each extracted substance to a WADA category above (S0–S9, M1–M3, P1) when applicable.
 - The list is NOT exhaustive. A substance may belong to a category without being named. If a substance is structurally or biologically similar to a prohibited class (e.g. a new SARM, a modafinil-analogue, a designer steroid, an EPO-mimetic, a SERM-like compound), flag it at minimum as "yellow".
-- In the Danish note/summary, clearly distinguish between "forbudt altid" (S0–S5, S9 ved injektion/oral/rektal, M1–M3) and "kun forbudt i konkurrence" (S6, S7, S8, S9). P1 (betablokkere) er kun forbudt i specifikke sportsgrene — taekwondo er ikke blandt dem; nævn det hvis det er relevant.
+- Peptides: a peptide that is not approved for human use can be prohibited even when it is not named on the list (S0, or another class such as S2 or S4). Flag every unapproved or unclear peptide at minimum as "yellow", and as "red" when it is clearly identified as a non-approved peptide (e.g. BPC-157).
+- Cannabinoids: CBD itself is not prohibited, but CBD products from cannabis may contain THC. Flag CBD products as "yellow", never "green". THC and substances that mimic it (e.g. delta-8-THC, delta-10-THC, HHC) and synthetic cannabinoids are prohibited in competition.
+- In the Danish note/summary, clearly distinguish between "forbudt altid" (S0–S5, M1–M3) and "kun forbudt i konkurrence" (S6, S7, S8, S9). S9 (glukokortikoider) er kun forbudt i konkurrence og kun ved injektion, oral (inkl. bukkal og sublingual) og rektal indgift; vaginal indgift er tilladt. P1 (betablokkere) er kun forbudt i specifikke sportsgrene — taekwondo er ikke blandt dem; nævn det hvis det er relevant.
 - Be CONSERVATIVE:
   * Any unknown ingredient, "proprietary blend", or product marketed as "research chemical" / "research only" / "not for human consumption" → "yellow" (never "green").
   * Kosttilskud kan være forurenede eller fejlmærkede — nævn den risiko i summary når det er relevant.
