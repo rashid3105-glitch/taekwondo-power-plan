@@ -71,6 +71,7 @@ interface ExerciseBase {
   de: ExerciseLocalized;
   ar: ExerciseLocalized;
   no: ExerciseLocalized;
+  es?: ExerciseLocalized;
 }
 
 import { exercisesAdditional } from "./exercisesAdditional";
@@ -80,6 +81,7 @@ import { exercisesResetPack } from "./exercisesResetPack";
 import { exercisesFunctionalPack } from "./exercisesFunctionalPack";
 import { exercisesGymPack } from "./exercisesGymPack";
 import { exercisesStrengthTemplatePack } from "./exercisesStrengthTemplatePack";
+import { exercisesBasicStrengthPack } from "./exercisesBasicStrengthPack";
 
 const exercisesDataBase: Record<string, ExerciseBase> = {
   trapBarDeadlift: {
@@ -3088,6 +3090,7 @@ function resolveExercise(base: ExerciseBase, locale: Locale): Exercise {
     locale === "ar" ? (base.ar ?? base.en) :
     locale === "sv" ? (base.sv ?? base.en) :
     locale === "da" ? (base.da ?? base.en) :
+    locale === "es" ? (base.es ?? base.en) :
     base.en;
   return {
     id: base.id,
@@ -3105,7 +3108,7 @@ function resolveExercise(base: ExerciseBase, locale: Locale): Exercise {
   };
 }
 
-const exercisesData: Record<string, ExerciseBase> = { ...exercisesDataBase, ...(exercisesAdditional as Record<string, ExerciseBase>), ...(exercisesExpansion as Record<string, ExerciseBase>), ...(exercisesMobilityPack as Record<string, ExerciseBase>), ...(exercisesResetPack as Record<string, ExerciseBase>), ...(exercisesGymPack as Record<string, ExerciseBase>), ...(exercisesFunctionalPack as Record<string, ExerciseBase>), ...(exercisesStrengthTemplatePack as Record<string, ExerciseBase>) };
+const exercisesData: Record<string, ExerciseBase> = { ...exercisesDataBase, ...(exercisesAdditional as Record<string, ExerciseBase>), ...(exercisesExpansion as Record<string, ExerciseBase>), ...(exercisesMobilityPack as Record<string, ExerciseBase>), ...(exercisesResetPack as Record<string, ExerciseBase>), ...(exercisesGymPack as Record<string, ExerciseBase>), ...(exercisesFunctionalPack as Record<string, ExerciseBase>), ...(exercisesStrengthTemplatePack as Record<string, ExerciseBase>), ...exercisesBasicStrengthPack };
 
 let currentLocale: Locale = "en";
 
