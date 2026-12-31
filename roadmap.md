@@ -14,3 +14,5 @@
 - Football step 9 — player/parent events, answers, own effort and load, football parent attendance, former players, teams wording and help are verified at phone width in English, Danish and Arabic; access/retry checks and typecheck pass. Consent-confirm now has four isolated Vitest handler tests; the original live Deno integration flow remains available separately. Full suite passes: 35 test files, 395 tests. No publish or merge.
 
 - Training-plan PDF language — complete: both downloads share localized export; typecheck clean, 466 tests pass; real da/en/ar PDFs downloaded at phone width and all nine pages inspected. Saved free text is preserved; no publish.
+
+- Build a training day from the library — complete: athletes pick a weekday in the exercise library, collect exercises, adjust sets/reps and append them to their own active plan (a plan is created when none exists); 7 languages, help and changelog; 21 rule tests pass; flow checked at phone width in da and ar with the write intercepted. Not published.

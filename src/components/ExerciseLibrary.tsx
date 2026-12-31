@@ -16,6 +16,7 @@ import { getExerciseGoals, getRiskLevel, type ExerciseGoal, type RiskLevel, RISK
 import { EXERCISE_CATEGORY_STYLE } from "@/lib/exerciseCategoryStyle";
 import { cn } from "@/lib/utils";
 import type { TranslationKey } from "@/i18n/translations";
+import { DayBuilderAddButton, DayBuilderBar, DayBuilderPanel, useDayBuilder } from "@/components/library/DayBuilder";
 
 const GOALS: ExerciseGoal[] = ["speed", "power", "rfd", "mobility", "strength"];
 const RISKS: RiskLevel[] = ["low", "medium", "high"];
@@ -98,6 +99,7 @@ export function ExerciseLibrary() {
   const { toast } = useToast();
   const { locale, t } = useLanguage();
   const navigate = useNavigate();
+  const dayBuilder = useDayBuilder();
   setExerciseLocale(locale);
   const allBuiltIn = getAllExercises();
 
@@ -245,6 +247,8 @@ export function ExerciseLibrary() {
         )}
       </div>
 
+      {dayBuilder.enabled && <DayBuilderPanel builder={dayBuilder} />}
+
       {/* Filters */}
       <div className="flex flex-wrap gap-2">
         <button
@@ -365,6 +369,7 @@ export function ExerciseLibrary() {
                   {catItems.map((exercise, i) => (
                     <div key={exercise.id} className="relative">
                       <ExerciseCard exercise={exercise} index={i + 1} />
+                      <DayBuilderAddButton builder={dayBuilder} exercise={exercise} />
                       {"isCustom" in exercise && exercise.isCustom && (
                         <div className="absolute top-2 right-2 flex items-center gap-1.5 z-10">
                           <span className="text-[9px] bg-primary/15 text-primary px-1.5 py-0.5 rounded-full font-bold uppercase">
@@ -389,6 +394,7 @@ export function ExerciseLibrary() {
           );
         })}
       </div>
+      <DayBuilderBar builder={dayBuilder} />
     </div>
   );
 }
