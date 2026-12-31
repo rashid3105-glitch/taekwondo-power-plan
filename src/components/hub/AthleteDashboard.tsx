@@ -28,6 +28,8 @@ import { usePostTrainingLog } from "@/hooks/usePostTrainingLog";
 import { CompetitionWeekCard } from "@/components/hub/CompetitionWeekCard";
 import AnnouncementsCard from "@/components/AnnouncementsCard";
 import { useMatchAnalysisEnabled } from "@/hooks/useMatchAnalysisEnabled";
+import { sessionTypeLabel, sportTermKey, hasCombatTechniqueChoices } from "@/lib/sportTerms";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
 
 interface TodaySession {
   type: string;
@@ -89,6 +91,7 @@ export function AthleteDashboard({ clubSeason }: { clubSeason?: ClubSeasonData |
   const { role: activeRole } = useRole();
   const navigate = useNavigate();
   const { t, locale } = useLanguage();
+  const { profile: sportProfile } = useMySportProfile();
   const { totalUnread } = useThreads();
   const { enabled: labEnabled } = usePostTrainingLog();
   const { matchAnalysisEnabled } = useMatchAnalysisEnabled();
@@ -124,14 +127,14 @@ export function AthleteDashboard({ clubSeason }: { clubSeason?: ClubSeasonData |
     const tags: string[] = ((phase?.focus_tags ?? []) as string[])
       .map((v) => {
         const found = PHASE_FOCUS_TAGS.find((f) => f.value === v);
-        return found ? t(found.labelKey as any) : v;
+        return found ? t(sportTermKey(sportProfile.slug, found.labelKey) as any) : v;
       });
     const dow = (new Date(iso + "T00:00:00").getDay() + 6) % 7; // 0 = Monday
     const isRest = resolved.every((r) => r.type === "rest");
     return {
       isRest,
       sessions: resolved.map((r) => ({
-        typeLabel: t(sessionLabelKey(r.type) as any),
+        typeLabel: sessionTypeLabel(r.type, sportProfile.slug, t),
         location: r.location,
         fromOverride: r.fromOverride,
         note: ((clubSeason.template as any[]).find(
@@ -141,7 +144,7 @@ export function AthleteDashboard({ clubSeason }: { clubSeason?: ClubSeasonData |
       phaseName: phase?.name ?? null,
       tags,
     };
-  }, [clubSeason, t, seasonOverrides, competitionDates]);
+  }, [clubSeason, t, seasonOverrides, competitionDates, sportProfile.slug]);
 
   // Live countdown tick
   useEffect(() => {

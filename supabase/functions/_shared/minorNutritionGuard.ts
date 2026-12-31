@@ -45,3 +45,13 @@ export function containsNumericNutritionTargets(text: string): boolean {
   const normalized = normalizeDigits(text);
   return FORBIDDEN.some((re) => re.test(normalized));
 }
+
+/**
+ * Narrower check for sports without weight classes: true when the text holds a
+ * calorie figure or a body-weight figure. Percentages and other training
+ * numbers (sets, minutes, hours of sleep) are allowed.
+ */
+export function containsCalorieOrWeightFigure(text: string): boolean {
+  const normalized = normalizeDigits(text);
+  return [FORBIDDEN[0], FORBIDDEN[1], FORBIDDEN[5]].some((re) => re.test(normalized));
+}

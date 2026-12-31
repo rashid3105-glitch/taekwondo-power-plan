@@ -9,6 +9,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Loader2, Sparkles, ArrowLeft, ArrowRight, Search, Users, ClipboardList, Grid3x3, PlayCircle } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { supabase } from "@/integrations/supabase/client";
+import { useActiveClub } from "@/contexts/ActiveClubContext";
 import {
   TEST_CATALOG,
   TEST_CATEGORIES,
@@ -38,6 +39,7 @@ interface Props {
 }
 
 export function TeamSessionWizard({ athletes, onCancel, onCreate }: Props) {
+  const { activeClubId } = useActiveClub();
   const { t, locale } = useLanguage();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [saving, setSaving] = useState(false);
@@ -106,6 +108,7 @@ export function TeamSessionWizard({ athletes, onCancel, onCreate }: Props) {
           intensity,
           notes: aiNotes,
           catalog,
+          club_id: activeClubId,
         },
       });
       if (error) throw error;

@@ -18,6 +18,10 @@ import { PlanViewDialog } from "@/components/PlanViewDialog";
 import { SupplementChecker } from "@/components/SupplementChecker";
 import { ParentGuideChat } from "@/components/parent/ParentGuideChat";
 import { ParentConsentCard } from "@/components/parent/ParentConsentCard";
+import { MyTeamEventsCard } from "@/components/teamEvents/MyTeamEventsCard";
+import { TeamAttendanceCard } from "@/components/teamEvents/TeamAttendanceCard";
+import { useTeamEventsSubject } from "@/hooks/useTeamEventsSubject";
+import { useTeamEventsT } from "@/i18n/teamEvents";
 
 interface AthleteProfile {
   user_id: string;
@@ -72,6 +76,10 @@ export default function ParentDashboard() {
   const [saving, setSaving] = useState(false);
   const [openPlanAthleteId, setOpenPlanAthleteId] = useState<string | null>(null);
   const [openSupplementAthleteId, setOpenSupplementAthleteId] = useState<string | null>(null);
+  // Children in a club whose sport has team events (football): events to answer, and attendance from those events.
+  const { children: teamEventChildren, status: subjectsStatus, retry: retrySubjects } = useTeamEventsSubject(true);
+  const { tt } = useTeamEventsT();
+  const teamSubjectOf = (athleteId: string) => teamEventChildren.find((s) => s.user_id === athleteId) ?? null;
 
   useEffect(() => {
     (async () => {
@@ -265,6 +273,8 @@ export default function ParentDashboard() {
 
             <TrainingStatusCard athleteUserId={a.profile.user_id} />
 
+            {teamSubjectOf(a.profile.user_id) && <MyTeamEventsCard subject={teamSubjectOf(a.profile.user_id)!} parentView />}
+
             {/* Training plan */}
             <Card className="p-4 space-y-3">
               <div className="flex items-center gap-2">
@@ -347,7 +357,14 @@ export default function ParentDashboard() {
               )}
             </Card>
 
-            {/* Attendance */}
+            {/* Attendance: from team events for football, from completed plan days otherwise */}
+            {subjectsStatus === "loading" ? (
+              <Card className="p-4"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></Card>
+            ) : subjectsStatus === "failed" ? (
+              <Card className="p-4 space-y-2"><p className="text-sm">{tt("loadFailed")}</p><Button className="h-11" onClick={retrySubjects}>{tt("retry")}</Button></Card>
+            ) : teamSubjectOf(a.profile.user_id) ? (
+              <TeamAttendanceCard subject={teamSubjectOf(a.profile.user_id)!} />
+            ) : (
             <Card className="p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -377,6 +394,7 @@ export default function ParentDashboard() {
                 </ul>
               )}
             </Card>
+            )}
 
             {/* Supplement check */}
             <Card className="p-4 space-y-3">
@@ -458,7 +476,7 @@ export default function ParentDashboard() {
           )}
         </Card>
 
-        <p className="text-xs text-muted-foreground text-center pt-4">{t("parentReadOnlyNote")}</p>
+        <p className="text-xs text-muted-foreground text-center pt-4">{teamEventChildren.length > 0 ? tt("myParentNote") : t("parentReadOnlyNote")}</p>
       </div>
     </div>
   );

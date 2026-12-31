@@ -7,3 +7,8 @@
 - Contact offers and outreach kit — complete: demo/trial UI and both real submissions verified, owner email sends confirmed, trial read back in authenticated admin, test rows deleted; 7 languages and offer tests pass. Outreach script/email and visually checked one-page PDF saved. Frontend not published.
 - Club outreach automation — complete: admin-only curated personalization on Leads, all seven locales, editable script/email/overview, text download and visually checked one-page printable overview; authenticated flow and mobile fit verified, 6 tests pass. No automatic sending or cloud draft storage. Not published.
 - Taekwondo competition rules — complete: library section, competitions link, help and changelog in 7 languages; type check clean, rules tests pass, phone checks in da/en/ar passed. Not published.
+
+
+- Football step 1 — complete: profiles, safe position handling and general rules, club sport selectors, seven-language labels; typecheck clean, 64 tests pass, authenticated desktop/mobile create/save/reload verified, review clean. The unrelated consent-confirm test-loader blocker is now resolved. No migration or native/marketing changes.
+
+- Football step 9 — player/parent events, answers, own effort and load, football parent attendance, former players, teams wording and help are verified at phone width in English, Danish and Arabic; access/retry checks and typecheck pass. Consent-confirm now has four isolated Vitest handler tests; the original live Deno integration flow remains available separately. Full suite passes: 35 test files, 395 tests. No publish or merge.

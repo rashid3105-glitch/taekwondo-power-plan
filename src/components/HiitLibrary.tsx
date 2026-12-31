@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { HIIT_WORKOUTS, HIIT_CATEGORY_LABELS, type HiitWorkout } from "@/data/hiitWorkouts";
+import { type HiitWorkout } from "@/data/hiitWorkouts";
+import { hiitWorkoutsForSport, hiitCategoriesForSport, hiitCategoryLabel } from "@/lib/hiitForSport";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
 import { HiitRunner } from "./HiitRunner";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -9,7 +11,6 @@ import { useLanguage } from "@/i18n/LanguageContext";
 import { cn } from "@/lib/utils";
 import type { TranslationKey } from "@/i18n/translations";
 
-const CATEGORIES: HiitWorkout["category"][] = ["kicks", "conditioning", "footwork", "sparring"];
 
 const CAT_KEY: Record<HiitWorkout["category"], TranslationKey> = {
   kicks: "hiitCat_kicks",
@@ -52,6 +53,10 @@ export function HiitLibrary() {
   const [filter, setFilter] = useState<HiitWorkout["category"] | "all">("all");
   const [active, setActive] = useState<HiitWorkout | null>(null);
   const { t, locale } = useLanguage();
+  const { profile: sport } = useMySportProfile();
+  const HIIT_WORKOUTS = hiitWorkoutsForSport(sport.slug, t as (k: string) => string);
+  const CATEGORIES = hiitCategoriesForSport(sport.slug, t as (k: string) => string);
+  const catLabel = (cat: HiitWorkout["category"]) => hiitCategoryLabel(sport.slug, cat, t as (k: string) => string);
   const wName = (w: HiitWorkout) => (w.nameLocales as any)?.[locale] || w.name;
   const wDesc = (w: HiitWorkout) => (w.descLocales as any)?.[locale] || w.description;
 
@@ -90,7 +95,7 @@ export function HiitLibrary() {
                 data-[active=true]:bg-destructive data-[active=true]:text-destructive-foreground
                 data-[active=false]:text-muted-foreground hover:text-foreground"
             >
-              {t(`hiitCat_${cat}` as any)} ({count})
+              {catLabel(cat)} ({count})
             </button>
           );
         })}
@@ -106,7 +111,7 @@ export function HiitLibrary() {
             <div key={cat}>
               <div className="flex items-center gap-2 mb-3">
                 <Icon className="h-5 w-5 text-destructive" />
-                <h2 className="text-base font-bold text-foreground">{t(`hiitCat_${cat}` as any)}</h2>
+                <h2 className="text-base font-bold text-foreground">{catLabel(cat)}</h2>
                 <Badge variant="secondary" className="text-[10px]">{catItems.length}</Badge>
               </div>
               <div className="grid gap-3">
@@ -146,7 +151,7 @@ export function HiitLibrary() {
                           <Clock className="h-3 w-3" /> {formatDuration(total)}
                         </span>
                         <span className="flex items-center gap-1">
-                          <Target className="h-3 w-3" /> {t(`hiitCat_${w.category}` as any)}
+                          <Target className="h-3 w-3" /> {catLabel(w.category)}
                         </span>
                       </div>
 

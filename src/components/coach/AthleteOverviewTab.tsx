@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { attachDiaryHealth } from "@/lib/diaryHealth";
 import { useLanguage } from "@/i18n/LanguageContext";
+import { useSportProfile } from "@/hooks/useSportProfile";
 import { useNavigate } from "react-router-dom";
 import {
   Activity, AlertTriangle, Calendar, CalendarRange, ClipboardList, Eye, Flame,
@@ -68,6 +69,8 @@ export function AthleteOverviewTab({ athleteId, athleteName, plannedSessionsPerW
   const navigate = useNavigate();
   const { activeClubId } = useActiveClub();
   const { matchAnalysisEnabled } = useClubMatchAnalysisEnabled(activeClubId);
+  const { profile: sportProfile } = useSportProfile(activeClubId);
+  const showWeightClass = sportProfile.hasWeightClasses;
   const [loading, setLoading] = useState(true);
   const [sessions, setSessions] = useState<SessionBucket[]>([]);
   const [upcoming, setUpcoming] = useState<UpcomingComp[]>([]);
@@ -195,13 +198,13 @@ export function AthleteOverviewTab({ athleteId, athleteName, plannedSessionsPerW
   const nextComp = upcoming[0] || null;
   const daysToNext = nextComp ? Math.max(0, Math.round((new Date(nextComp.event_date).getTime() - Date.now()) / 86400000)) : null;
   const parsedCurrent = Number(currentKgInput);
-  const parsedTarget = Number(targetKgInput);
+  const parsedTarget = showWeightClass ? Number(targetKgInput) : NaN;
   const cutKg = Number.isFinite(parsedCurrent) && Number.isFinite(parsedTarget) && parsedCurrent > 0 && parsedTarget > 0
     ? Math.max(0, parsedCurrent - parsedTarget) : null;
 
   async function generateForNext() {
     if (!nextComp) return;
-    if (!Number.isFinite(parsedCurrent) || parsedCurrent <= 0) {
+    if (showWeightClass && (!Number.isFinite(parsedCurrent) || parsedCurrent <= 0)) {
       toast.error(t("compPlanNeedCurrentWeight") || "Angiv atletens aktuelle vægt først");
       return;
     }
@@ -210,15 +213,15 @@ export function AthleteOverviewTab({ athleteId, athleteName, plannedSessionsPerW
       const body: Record<string, unknown> = {
         competition_id: nextComp.id,
         locale,
-        current_kg: parsedCurrent,
       };
+      if (showWeightClass) body.current_kg = parsedCurrent;
       if (Number.isFinite(parsedTarget) && parsedTarget > 0) body.target_kg = parsedTarget;
       const { data, error } = await supabase.functions.invoke("generate-competition-plan", { body });
       if (error) throw error;
       toast.success(t("generated") || "Plan generated");
       const updated: UpcomingComp = { ...nextComp, plan_data: (data as any)?.plan ?? nextComp.plan_data };
       setUpcoming((prev) => prev.map((c, i) => (i === 0 ? updated : c)));
-      setLatestWeight(parsedCurrent);
+      if (showWeightClass) setLatestWeight(parsedCurrent);
       if (Number.isFinite(parsedTarget) && parsedTarget > 0) updated.weight_class_kg = parsedTarget;
       setPlanDialogComp(updated);
       setPlanDialogOpen(true);
@@ -324,6 +327,7 @@ export function AthleteOverviewTab({ athleteId, athleteName, plannedSessionsPerW
             </div>
           </div>
 
+          {showWeightClass && (
           <div className="grid grid-cols-2 gap-2">
             <div>
               <Label className="text-[10px] uppercase tracking-wide text-muted-foreground flex items-center gap-1">
@@ -358,6 +362,7 @@ export function AthleteOverviewTab({ athleteId, athleteName, plannedSessionsPerW
               />
             </div>
           </div>
+          )}
 
           {cutKg != null && cutKg > 0 && (
             <div className="text-xs text-muted-foreground">

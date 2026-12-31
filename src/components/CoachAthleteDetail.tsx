@@ -12,10 +12,13 @@ import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { useSportProfile } from "@/hooks/useSportProfile";
 import { GradePicker } from "@/components/GradePicker";
-import { gradeLabelFor } from "@/lib/sportGrade";
+import { gradeLabelFor, gradeToSave } from "@/lib/sportGrade";
+import { DisciplinePicker } from "@/components/DisciplinePicker";
+import { disciplineFieldLabel, disciplineToSave, hasDisciplinePicker } from "@/lib/sportDiscipline";
 import { AIPlanCard } from "@/components/AIPlanCard";
 import { AssistantDisclosure } from "@/components/AssistantDisclosure";
 import { StrengthTemplateAssign } from "@/components/coach/StrengthTemplateAssign";
+import { strengthTemplateAvailable } from "@/lib/strengthTemplate";
 import { RehabPlanCard } from "@/components/RehabPlanCard";
 import { WeekSchedulePicker, type DaySchedule } from "@/components/WeekSchedulePicker";
 import { Loader2, Plus, Zap, Heart, Save, Calendar, UserCog, Target, CalendarRange, Brain, Activity as ActivityIcon, ListChecks, Pencil, Lock, Scale } from "lucide-react";
@@ -35,6 +38,7 @@ import { Video as VideoIcon } from "lucide-react";
 import { WeightModule } from "@/components/weight/WeightModule";
 import { CollapsiblePanel } from "@/components/coach/CollapsiblePanel";
 import { SetBirthDateDialog } from "@/components/coach/SetBirthDateDialog";
+import { weeklyScheduleHintFor } from "@/lib/sportTerms";
 
 /** High-contrast save button — must stand out everywhere in the system. */
 const SAVE_BTN = "bg-foreground text-background hover:bg-foreground/90 border-transparent font-semibold";
@@ -139,7 +143,7 @@ const EXPERIENCE_LEVELS = ["beginner", "intermediate", "elite"];
 export function CoachAthleteDetail({ athlete, plans, rehabPlans, onRefresh }: CoachAthleteDetailProps) {
   const { toast } = useToast();
   const { t, locale } = useLanguage();
-  const { profile: sportProfile } = useSportProfile(athlete.club_id ?? null);
+  const { profile: sportProfile, loading: sportLoading } = useSportProfile(athlete.club_id ?? null);
   const navigate = useNavigate();
   const [generatingPlan, setGeneratingPlan] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -157,7 +161,7 @@ export function CoachAthleteDetail({ athlete, plans, rehabPlans, onRefresh }: Co
   const [beltLevel, setBeltLevel] = useState(athlete.belt_level || "white");
   const [experienceYears, setExperienceYears] = useState<string>(athlete.experience_years?.toString() || "");
   const [weightKg, setWeightKg] = useState<string>(athlete.weight_kg?.toString() || "");
-  const [discipline, setDiscipline] = useState(athlete.discipline || "sparring");
+  const [discipline, setDiscipline] = useState<string | null>(athlete.discipline || "sparring");
   const [selectedGoals, setSelectedGoals] = useState<string[]>(athlete.goals || []);
   const [programWeeks, setProgramWeeks] = useState(athlete.program_weeks || 8);
   const [country, setCountry] = useState(athlete.country || "");
@@ -179,9 +183,10 @@ export function CoachAthleteDetail({ athlete, plans, rehabPlans, onRefresh }: Co
   const saveProfile = async () => {
     setSavingProfile(true);
     try {
+      const disciplineValue = disciplineToSave(sportProfile.slug, discipline, athlete.discipline);
       const updates: Record<string, any> = {
-        belt_level: beltLevel,
-        discipline,
+        belt_level: gradeToSave(sportProfile.slug, beltLevel),
+        ...(disciplineValue !== undefined ? { discipline: disciplineValue } : {}),
         goals: selectedGoals,
         program_weeks: programWeeks,
         country: country || null,
@@ -270,7 +275,7 @@ export function CoachAthleteDetail({ athlete, plans, rehabPlans, onRefresh }: Co
     setGeneratingRehab(true);
     try {
       const { data, error } = await supabase.functions.invoke("generate-rehab-plan", {
-        body: { injury: rehabDescription, profile: athlete, language: locale },
+        body: { injury: rehabDescription, profile: athlete, language: locale, athlete_id: athlete.user_id },
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
@@ -494,18 +499,19 @@ export function CoachAthleteDetail({ athlete, plans, rehabPlans, onRefresh }: Co
                 </div>
               )}
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">{t("discipline")}</Label>
-              <Select value={discipline} onValueChange={setDiscipline} disabled={!editing}>
-                <SelectTrigger className="h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="sparring">{t("sparring")}</SelectItem>
-                  <SelectItem value="poomsae">{t("poomsae")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            {hasDisciplinePicker(sportProfile.slug) && (
+              <div className="space-y-1">
+                <Label className="text-xs">{disciplineFieldLabel(sportProfile.slug, t)}</Label>
+                <DisciplinePicker
+                  sport={sportProfile.slug}
+                  value={discipline}
+                  onChange={setDiscipline}
+                  disabled={!editing}
+                  className="h-9"
+                  ariaLabel={disciplineFieldLabel(sportProfile.slug, t)}
+                />
+              </div>
+            )}
             <div className="space-y-1">
               <Label className="text-xs">{t("country")}</Label>
               <Select value={country} onValueChange={setCountry} disabled={!editing}>
@@ -533,8 +539,8 @@ export function CoachAthleteDetail({ athlete, plans, rehabPlans, onRefresh }: Co
               </Button>
             }
           >
-            <p className="text-xs text-muted-foreground">{t("weeklyScheduleHint")}</p>
-            <WeekSchedulePicker schedule={schedule} onChange={setSchedule} />
+            <p className="text-xs text-muted-foreground">{weeklyScheduleHintFor(sportProfile.slug, t)}</p>
+            <WeekSchedulePicker schedule={schedule} onChange={setSchedule} sportSlug={sportProfile.slug} />
           </CollapsiblePanel>
 
           {/* Training Goals & Plan */}
@@ -600,12 +606,12 @@ export function CoachAthleteDetail({ athlete, plans, rehabPlans, onRefresh }: Co
                 )}
               </Button>
             </div>
-            <StrengthTemplateAssign
+            {!sportLoading && strengthTemplateAvailable(sportProfile.slug) && <StrengthTemplateAssign
               athleteUserId={athlete.user_id}
               clubId={(athlete as any)?.club_id || null}
               athleteName={athlete.display_name}
               onAssigned={onRefresh}
-            />
+            />}
             {activePlan ? (
               <div className="space-y-2">
                 <AssistantDisclosure />

@@ -7,14 +7,18 @@ import {
   Activity, Apple, TrendingUp, BookOpen, BookHeart, Download, Video, CalendarRange,
   MessageSquare, MessageCircle, NotebookPen, Search, X, Dumbbell, Heart, Sparkles, UserCog, Settings, FileText, ArrowLeft,
   ShieldCheck, ShieldAlert, ClipboardCheck, Trash2, CreditCard, Lock, UserX, Bell,
-  Footprints, Trophy, ListChecks, LayoutGrid, LifeBuoy, Scale,
+  Footprints, Trophy, ListChecks, LayoutGrid, LifeBuoy, Scale, CalendarDays,
 } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageContext";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
+import { useTeamEventsSubject } from "@/hooks/useTeamEventsSubject";
+import { seasonCalendarHelpSteps, dayDotsHelpText, sessionTypeLabel, sportT } from "@/lib/sportTerms";
 import { Button } from "@/components/ui/button";
 import { PageMeta } from "@/components/PageMeta";
 
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
+
 import { useTaekwondoRulesAccess } from "@/hooks/useTaekwondoRulesAccess";
 
 type TopicKey =
@@ -27,7 +31,7 @@ type TopicKey =
   | "helpConsents" | "helpAttendance" | "helpDeleteAthlete" | "helpCoachMentalReview"
   | "helpSubscription" | "helpSecurity" | "helpDeleteAccount" | "helpNotifications"
   | "helpTodayCard" | "helpRunning" | "helpCompetitions" | "helpCoachChecklist"
-  | "helpRules" | "helpFormCurve" | "helpModuleAccess" | "helpSurveys" | "helpTeamTests" | "helpCompliance" | "helpClubAssessment" | "helpWeightPlanner" | "helpNutritionFaq";
+  | "helpRules" | "helpFormCurve" | "helpModuleAccess" | "helpSurveys" | "helpTeamTests" | "helpCompliance" | "helpClubAssessment" | "helpTeamCalendar" | "helpMyTeamEvents" | "helpWeightPlanner" | "helpNutritionFaq" | "helpFootball";
 
 type Topic = { key: TopicKey; icon: typeof UserCircle; isNew?: boolean };
 
@@ -66,7 +70,6 @@ const TOPICS: Record<TopicKey, Topic> = {
   helpTodayCard: { key: "helpTodayCard", icon: Clock, isNew: true },
   helpRunning: { key: "helpRunning", icon: Footprints, isNew: true },
   helpCompetitions: { key: "helpCompetitions", icon: Trophy, isNew: true },
-  helpRules: { key: "helpRules", icon: Scale, isNew: true },
   helpCoachChecklist: { key: "helpCoachChecklist", icon: ListChecks, isNew: true },
   helpFormCurve: { key: "helpFormCurve", icon: Activity, isNew: true },
   helpModuleAccess: { key: "helpModuleAccess", icon: LayoutGrid, isNew: true },
@@ -76,6 +79,10 @@ const TOPICS: Record<TopicKey, Topic> = {
   helpClubAssessment: { key: "helpClubAssessment", icon: LifeBuoy, isNew: true },
   helpWeightPlanner: { key: "helpWeightPlanner", icon: Scale, isNew: true },
   helpNutritionFaq: { key: "helpNutritionFaq", icon: Apple, isNew: true },
+  helpRules: { key: "helpRules", icon: Scale, isNew: true },
+  helpFootball: { key: "helpFootball", icon: Users, isNew: true },
+  helpTeamCalendar: { key: "helpTeamCalendar", icon: Users, isNew: true },
+  helpMyTeamEvents: { key: "helpMyTeamEvents", icon: CalendarDays, isNew: true },
 };
 
 type SectionDef = {
@@ -124,7 +131,7 @@ const ALL_SECTIONS: SectionDef[] = [
     chipBg: "bg-tab-progress",
     chipFg: "text-white",
     accent: "bg-tab-progress",
-    topics: ["helpCoachChecklist", "helpAddStudents", "helpAttendance", "helpConsents", "helpStudentProgress", "helpModuleAccess", "helpTeamTests", "helpSurveys", "helpClubAssessment", "helpDeleteAthlete", "helpSeasonCalendar", "helpCoachFeedback", "helpChat", "helpWeeklyReport"],
+    topics: ["helpCoachChecklist", "helpAddStudents", "helpAttendance", "helpTeamCalendar", "helpConsents", "helpStudentProgress", "helpModuleAccess", "helpTeamTests", "helpSurveys", "helpClubAssessment", "helpDeleteAthlete", "helpSeasonCalendar", "helpCoachFeedback", "helpChat", "helpWeeklyReport"],
   },
   {
     id: "account",
@@ -133,7 +140,7 @@ const ALL_SECTIONS: SectionDef[] = [
     chipBg: "bg-tab-nutrition",
     chipFg: "text-white",
     accent: "bg-tab-nutrition",
-    topics: ["helpProfile", "helpLibrary", "helpParentPortal", "helpRoles", "helpRoleSwitcher", "helpNotifications", "helpCompliance", "helpSecurity", "helpSubscription", "helpDeleteAccount"],
+    topics: ["helpMyTeamEvents", "helpFootball", "helpProfile", "helpLibrary", "helpParentPortal", "helpRoles", "helpRoleSwitcher", "helpNotifications", "helpCompliance", "helpSecurity", "helpSubscription", "helpDeleteAccount"],
   },
 ];
 
@@ -159,18 +166,18 @@ const normalize = (s: string) =>
 export default function Help() {
   const navigate = useNavigate();
   const { t } = useLanguage();
+  const { profile: sportProfile } = useMySportProfile();
+  const { subjects: eventSubjects } = useTeamEventsSubject(true);
+  const showPlayerEventsHelp = sportProfile.hasTeamEvents || eventSubjects.length > 0;
   const [activeTopic, setActiveTopic] = useState<TopicKey | null>(null);
   const [query, setQuery] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [showAllChangelog, setShowAllChangelog] = useState(false);
-  // The competition rules topic is only for taekwondo clubs.
   const showRulesTopic = useTaekwondoRulesAccess() === "allowed";
   const SECTIONS = useMemo(
-    () => showRulesTopic
-      ? ALL_SECTIONS
-      : ALL_SECTIONS.map((s) => ({ ...s, topics: s.topics.filter((k) => k !== "helpRules") })),
+    () => showRulesTopic ? ALL_SECTIONS : ALL_SECTIONS.map((s) => ({ ...s, topics: s.topics.filter((k) => k !== "helpRules") })),
     [showRulesTopic],
   );
   const inputRef = useRef<HTMLInputElement>(null);
@@ -237,6 +244,7 @@ export default function Help() {
     const all: { topic: Topic; section: SectionDef }[] = [];
     SECTIONS.forEach((section) => {
       section.topics.forEach((tk) => {
+        if (tk === "helpMyTeamEvents" && !showPlayerEventsHelp) return;
         const topic = TOPICS[tk];
         const title = normalize(tr(`${tk}Title`));
         const steps = normalize(tr(`${tk}Steps`));
@@ -246,13 +254,14 @@ export default function Help() {
       });
     });
     return all;
-  }, [isSearching, q, SECTIONS]);
+  }, [isSearching, q, showPlayerEventsHelp, SECTIONS]);
 
   const scrollToSection = (id: string) => {
     document.getElementById(`help-section-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const renderTopicCard = (topic: Topic, section: SectionDef) => {
+    if (topic.key === "helpMyTeamEvents" && !showPlayerEventsHelp) return null;
     const Icon = topic.icon;
     const isActive = activeTopic === topic.key;
     const titleRaw = tr(`${topic.key}Title`);
@@ -303,27 +312,31 @@ export default function Help() {
           >
             <div className={cn("h-1 -mt-4 -mx-5 mb-4 rounded-t-xl", section.accent)} />
             <div className="space-y-2 text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
-              {tr(`${topic.key}Steps`)}
+              {topic.key === "helpSeasonCalendar"
+                ? seasonCalendarHelpSteps(sportProfile.slug, tr(`${topic.key}Steps`), t as (k: string) => string)
+                : topic.key === "helpAttendance"
+                  ? sportT(sportProfile.slug, tr)("helpAttendanceSteps")
+                  : tr(`${topic.key}Steps`)}
             </div>
             {topic.key === "helpSeasonCalendar" && (
               <div className="mt-4 rounded-lg border border-border bg-muted/30 p-3 space-y-2">
-                <p className="text-xs font-semibold text-foreground">Dag-prikker / Day dots</p>
+                <p className="text-xs font-semibold text-foreground">{t("helpDayDotsTitle")}</p>
                 <div className="flex flex-wrap gap-3">
                   <div className="flex items-center gap-1.5">
                     <span className="rounded-full" style={{ width: 5, height: 5, backgroundColor: "#3b82f6" }} />
-                    <span className="text-xs text-muted-foreground">TKD</span>
+                    <span className="text-xs text-muted-foreground">{sessionTypeLabel("tkd", sportProfile.slug, t as (k: string) => string)}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="rounded-full" style={{ width: 5, height: 5, backgroundColor: "#10b981" }} />
-                    <span className="text-xs text-muted-foreground">Gym / Styrke</span>
+                    <span className="text-xs text-muted-foreground">{t("sessionTypeGym")} / {t("sessionTypeStyrke")}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="rounded-full" style={{ width: 7, height: 7, backgroundColor: "#ef4444" }} />
-                    <span className="text-xs text-muted-foreground">Stævne</span>
+                    <span className="text-xs text-muted-foreground">{sessionTypeLabel("stævne", sportProfile.slug, t as (k: string) => string)}</span>
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Hver dag viser farvede prikker for den planlagte session. Dage med flere sessioner (fx både TKD og styrke) viser flere prikker side om side.
+                  {dayDotsHelpText(sportProfile.slug, t as (k: string) => string)}
                 </p>
               </div>
             )}
@@ -404,7 +417,7 @@ export default function Help() {
             </div>
 
             {!isSearching && (
-              <div className="mt-3 flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 scrollbar-none">
+              <div className={cn("mt-3 flex gap-2 overflow-x-auto pb-1 scrollbar-none", sportProfile.hasTeamEvents ? "-mx-3 px-3" : "-mx-4 px-4")}>
                 {SECTIONS.map((s) => {
                   const SIcon = s.icon;
                   return (
@@ -466,7 +479,7 @@ export default function Help() {
                     <SIcon className="h-5 w-5 text-foreground" />
                     <h2 className="text-xl font-extrabold text-foreground">{tr(section.titleKey)}</h2>
                     <span className="ml-auto text-xs font-medium text-muted-foreground">
-                      {section.topics.length}
+                      {section.topics.filter((tk) => tk !== "helpMyTeamEvents" || showPlayerEventsHelp).length}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -523,7 +536,7 @@ export default function Help() {
                               )}
                             </div>
                             <ul className="space-y-1.5 text-sm text-muted-foreground list-disc pl-5">
-                              {entries.map((e) => (
+                              {entries.filter((e) => e !== "changelogTeamEventsPlayer" || showPlayerEventsHelp).map((e) => (
                                 <li key={e}>{t(e as Parameters<typeof t>[0])}</li>
                               ))}
                             </ul>
@@ -555,7 +568,7 @@ export default function Help() {
 // Build numbers start at v1.0.0 on 2026-05-29 (first build with semantic versioning).
 // MINOR bumps for new features, PATCH bumps for small tweaks/fixes. Older releases left unversioned.
 const CHANGELOG: { dateKey: string; entries: string[]; build?: string }[] = [
-  { dateKey: "changelog_2026_12_30", entries: ["changelogRules"] },
+  { dateKey: "changelog_2026_12_30", entries: ["changelogTeamEventsPlayer", "changelogTeamCalendar", "changelogFootball", "changelogRules"] },
   { dateKey: "outreachTitle", entries: ["changelogOutreach"] },
   { dateKey: "changelog_2026_10_18", entries: ["changelogPublicLight"] },
   { dateKey: "changelog_2026_09_29", entries: ["changelogEntry260"], build: "v1.5.76" },

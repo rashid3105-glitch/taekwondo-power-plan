@@ -19,6 +19,8 @@ import { useLanguage } from "@/i18n/LanguageContext";
 import { useActiveClub } from "@/contexts/ActiveClubContext";
 import { isHealthConsentError, useHealthConsent } from "@/lib/healthConsent";
 import { HealthConsentNotice } from "@/components/HealthConsentNotice";
+import { sportT } from "@/lib/sportTerms";
+
 import { useTaekwondoRulesAccess } from "@/hooks/useTaekwondoRulesAccess";
 
 interface Competition {
@@ -41,12 +43,16 @@ export default function Competitions() {
   const { t, locale } = useLanguage();
   const { activeClubId } = useActiveClub();
   const { profile: fsSport } = useMySportProfile();
+  // Football says "match" where other sports say "competition".
+  const st = sportT(fsSport.slug, t);
   const rulesAccess = useTaekwondoRulesAccess();
   const [comps, setComps] = useState<Competition[]>([]);
   const [pastComps, setPastComps] = useState<Competition[]>([]);
   const [reflectedIds, setReflectedIds] = useState<Set<string>>(new Set());
   const [weights, setWeights] = useState<WeightLog[]>([]);
   const [isPoomsae, setIsPoomsae] = useState(false);
+  // Weight class, weigh-in and weight cut only exist in sports with weight classes.
+  const showWeight = fsSport.hasWeightClasses && !isPoomsae;
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState<string | null>(null);
   const [viewPlan, setViewPlan] = useState<Competition | null>(null);
@@ -92,13 +98,13 @@ export default function Competitions() {
     if (!user) return;
     const { error } = await supabase.from("competitions").insert({
       user_id: user.id, name, event_date: date,
-      weight_class_kg: weightClass ? parseFloat(weightClass) : null,
+      weight_class_kg: showWeight && weightClass ? parseFloat(weightClass) : null,
       priority, location: location || null,
       ...(activeClubId ? { club_id: activeClubId } : {}),
     });
     if (error) { toast({ title: t("error"), description: error.message, variant: "destructive" }); return; }
     setName(""); setDate(""); setWeightClass(""); setLocation(""); setPriority("A"); setCreateOpen(false);
-    toast({ title: t("competitionsCreated") });
+    toast({ title: st("competitionsCreated") });
     void load();
   }
 
@@ -131,7 +137,7 @@ export default function Competitions() {
   }
 
   async function deleteComp(id: string) {
-    if (!confirm(t("competitionsDeleteConfirm"))) return;
+    if (!confirm(st("competitionsDeleteConfirm"))) return;
     await supabase.from("competitions").delete().eq("id", id);
     void load();
   }
@@ -145,9 +151,9 @@ export default function Competitions() {
       <div className="space-y-3">
         <div>
           <h2 className="text-lg font-bold flex items-center gap-2">
-            <Trophy className="h-5 w-5 text-muted-foreground" /> {t("reflectionPastTitle")}
+            <Trophy className="h-5 w-5 text-muted-foreground" /> {st("reflectionPastTitle")}
           </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">{t("competitionsReflectHint")}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">{st("competitionsReflectHint")}</p>
         </div>
         <div className="space-y-2">
           {pastComps.map((c) => {
@@ -192,7 +198,7 @@ export default function Competitions() {
       <div className="relative z-10 max-w-4xl mx-auto p-4 md:p-6 space-y-6">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate("/dashboard")}><ArrowLeft className="h-4 w-4 mr-1" /> {t("competitionsBack")}</Button>
-          <h1 className="text-2xl font-bold flex items-center gap-2 flex-1"><Trophy className="h-6 w-6 text-primary" /> {t("competitionsTitle")}</h1>
+          <h1 className="text-2xl font-bold flex items-center gap-2 flex-1"><Trophy className="h-6 w-6 text-primary" /> {st("competitionsTitle")}</h1>
           {fsSport.slug === "taekwondo" && <Button variant="outline" size="sm" onClick={() => navigate("/fighter-search")} title={t("fsTitle")}><UserSearch className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">{t("fsTitle")}</span></Button>}
         </div>
 
@@ -206,7 +212,7 @@ export default function Competitions() {
         {hasUnreflectedPast && <PastCompetitionsSection />}
 
         {/* Quick weight log — sparring only */}
-        {!isPoomsae && (
+        {showWeight && (
           <Card>
             <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-base"><Scale className="h-4 w-4" /> {t("competitionsTodayWeight")}</CardTitle></CardHeader>
             {weightConsent === false || weightConsentBlocked ? (
@@ -225,13 +231,13 @@ export default function Competitions() {
 
         {/* Create new */}
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-          <DialogTrigger asChild><Button className="w-full"><Plus className="h-4 w-4 mr-1" /> {t("competitionsAdd")}</Button></DialogTrigger>
+          <DialogTrigger asChild><Button className="w-full"><Plus className="h-4 w-4 mr-1" /> {st("competitionsAdd")}</Button></DialogTrigger>
           <DialogContent>
-            <DialogHeader><DialogTitle>{t("competitionsNew")}</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>{st("competitionsNew")}</DialogTitle></DialogHeader>
             <div className="space-y-3">
               <div><Label>{t("competitionsName")} *</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nordic Open" /></div>
               <div><Label>{t("competitionsDate")} *</Label><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-              {!isPoomsae && (
+              {showWeight && (
                 <div><Label>{t("competitionsWeightClass")}</Label><Input type="number" inputMode="decimal" step="0.1" value={weightClass} onChange={(e) => setWeightClass(e.target.value)} placeholder="67.5" /></div>
               )}
               <div>
@@ -253,7 +259,7 @@ export default function Competitions() {
 
         {/* List */}
         {loading ? <Loader2 className="h-5 w-5 animate-spin mx-auto" /> : comps.length === 0 ? (
-          <Card><CardContent className="pt-6 text-center text-sm text-muted-foreground">{t("competitionsNoneTitle")}</CardContent></Card>
+          <Card><CardContent className="pt-6 text-center text-sm text-muted-foreground">{st("competitionsNoneTitle")}</CardContent></Card>
         ) : (
           <div className="space-y-3">
             {comps.map((c) => {
@@ -269,7 +275,7 @@ export default function Competitions() {
                         <div className="flex flex-wrap gap-2 mt-1 text-xs">
                           <Badge variant="secondary"><Calendar className="h-3 w-3 mr-1" />{days} {t("competitionsDays")}</Badge>
                           <Badge variant="outline">{t("competitionsPriorityLabel")} {c.priority}</Badge>
-                          {!isPoomsae && c.weight_class_kg && <Badge variant="outline">{c.weight_class_kg} kg</Badge>}
+                          {showWeight && c.weight_class_kg && <Badge variant="outline">{c.weight_class_kg} kg</Badge>}
                           {c.location && <Badge variant="outline">{c.location}</Badge>}
                         </div>
                       </div>
@@ -277,7 +283,7 @@ export default function Competitions() {
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-3">
-                    {!isPoomsae && targetGap !== null && (
+                    {showWeight && targetGap !== null && (
                       <div className={`text-sm p-2 rounded border ${onTrack ? "border-primary/40 bg-primary/10 text-primary" : "border-destructive/40 bg-destructive/10 text-destructive"}`}>
                         {t("competitionsCurrent")} {latestWeight} kg → {t("competitionsTarget")} {c.weight_class_kg} kg ({targetGap > 0 ? `${targetGap.toFixed(1)} ${t("competitionsToCut")}` : t("competitionsAtTarget")}) · {onTrack ? t("competitionsOnTrack") : t("competitionsBehind")}
                       </div>

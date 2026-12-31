@@ -107,6 +107,14 @@ const toExercise = (e: Ex) => ({
 });
 
 /** Build training_plans.plan_data for a 4–6 week High/Low block. */
+/**
+ * The template is written for taekwondo ("TKD" sessions, taekwondo-specific
+ * loading), so football clubs are not offered it at all.
+ */
+export function strengthTemplateAvailable(sportSlug: string | null | undefined): boolean {
+  return sportSlug !== "football";
+}
+
 export function buildStrengthTemplatePlan(weeks: TemplateWeeks, locale: Locale) {
   const tr = (o: Record<Locale, string>) => o[locale] ?? o.en;
   const gym = (tag: "high" | "low", focus: string, list: Ex[]) => ({

@@ -1,3 +1,4 @@
+import { sportT } from "@/lib/sportTerms";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,6 +25,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { useMySportProfile } from "@/hooks/useMySportProfile";
 import { formatGrade } from "@/lib/sportGrade";
+import { disciplineLabel } from "@/lib/sportDiscipline";
 import { CoachAthleteDetail } from "@/components/CoachAthleteDetail";
 import { AthleteOverviewTab } from "@/components/coach/AthleteOverviewTab";
 import { TrainingStatusCard } from "@/components/TrainingStatusCard";
@@ -260,8 +262,8 @@ export default function CoachAthleteOverview() {
                 {athlete.belt_level && (
                   <Badge variant="outline" className="text-[10px]">{formatGrade(sportProfile.slug, athlete.belt_level, t)}</Badge>
                 )}
-                {athlete.discipline && (
-                  <Badge variant="outline" className="text-[10px] capitalize">{t(athlete.discipline)}</Badge>
+                {disciplineLabel(sportProfile.slug, athlete.discipline, t) && (
+                  <Badge variant="outline" className="text-[10px]">{disciplineLabel(sportProfile.slug, athlete.discipline, t)}</Badge>
                 )}
                 {athlete.athlete_code && (
                   <span className="text-[10px] text-muted-foreground font-mono">{athlete.athlete_code}</span>
@@ -280,7 +282,7 @@ export default function CoachAthleteOverview() {
               {athleteTeams.length > 0 && (
                 <div className="mt-2 flex items-center gap-1.5 flex-wrap">
                   <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                    {t("athleteTeamsLabel")}
+                    {sportT(sportProfile.slug, t as (key: string) => string)("athleteTeamsLabel")}
                   </span>
                   {athleteTeams.map((tm) => (
                     <button

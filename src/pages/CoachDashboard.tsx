@@ -1,3 +1,5 @@
+import { sportT } from "@/lib/sportTerms";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
 import { useEffect, useState } from "react";
 import { AppFooter } from "@/components/AppFooter";
 import { Watermark } from "@/components/Watermark";
@@ -128,6 +130,7 @@ export default function CoachDashboard() {
   const { setCoachMode } = useCoachMode();
   const { toast } = useToast();
   const { t, locale } = useLanguage();
+  const { profile: sportProfile } = useMySportProfile();
   const isMobile = useIsMobile();
   const { activeClubId, activeMembership, memberships } = useActiveClub();
   const effectiveCoachClubId = activeClubId || coachClubId;
@@ -454,7 +457,7 @@ export default function CoachDashboard() {
                 {t("consentsPageTitle")}
               </Button>
               <Button variant="outline" size="sm" onClick={() => navigate("/hold/grupper")}>
-                {t("clubTeamsTitle")}
+                {sportT(sportProfile.slug, t as (key: string) => string)("clubTeamsTitle")}
               </Button>
               {coachUserId && (
                 <AthleteAddMenu

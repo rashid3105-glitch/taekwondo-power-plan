@@ -8,7 +8,7 @@
  * the rest of the UI read labels from here instead of hardcoded TKD terms.
  */
 
-export type SportSlug = "taekwondo" | "karate" | "kickboxing" | "fitness";
+export type SportSlug = "taekwondo" | "karate" | "kickboxing" | "fitness" | "football";
 
 export interface SportProfile {
   slug: SportSlug;
@@ -34,6 +34,11 @@ export interface SportProfile {
   sessionLabelEn: string;
   /** Whether the sport has a match/bout analysis module. */
   hasMatchAnalysis: boolean;
+  /** Whether competitions use weight classes (weigh-in, weight cut). */
+  hasWeightClasses: boolean;
+  /** Whether the club uses team events (trainings and matches with answers, attendance and load). */
+  hasTeamEvents: boolean;
+  positions?: { key: string; labelKey: string }[];
 }
 
 export const SPORT_PROFILES: Record<SportSlug, SportProfile> = {
@@ -72,6 +77,8 @@ export const SPORT_PROFILES: Record<SportSlug, SportProfile> = {
     sessionLabel: "Taekwondo-træning",
     sessionLabelEn: "Taekwondo session",
     hasMatchAnalysis: true,
+    hasWeightClasses: true,
+    hasTeamEvents: false,
   },
   karate: {
     slug: "karate",
@@ -108,6 +115,8 @@ export const SPORT_PROFILES: Record<SportSlug, SportProfile> = {
     // Match analysis is taekwondo-only until karate-specific technique
     // vocabulary exists (see src/lib/tkdTechniques.ts).
     hasMatchAnalysis: false,
+    hasWeightClasses: true,
+    hasTeamEvents: false,
   },
   kickboxing: {
     slug: "kickboxing",
@@ -139,6 +148,8 @@ export const SPORT_PROFILES: Record<SportSlug, SportProfile> = {
     // Match analysis is taekwondo-only until kickboxing-specific technique
     // vocabulary exists (see src/lib/tkdTechniques.ts).
     hasMatchAnalysis: false,
+    hasWeightClasses: true,
+    hasTeamEvents: false,
   },
   fitness: {
     slug: "fitness",
@@ -160,10 +171,41 @@ export const SPORT_PROFILES: Record<SportSlug, SportProfile> = {
     sessionLabel: "Træningspas",
     sessionLabelEn: "Training session",
     hasMatchAnalysis: false,
+    hasWeightClasses: false,
+    hasTeamEvents: false,
+  },
+  football: {
+    slug: "football",
+    name: "Fodbold",
+    nameEn: "Football",
+    gradeLabel: "Niveau",
+    gradeLabelEn: "Level",
+    grades: ["Begynder", "Bredde", "Øvet", "Talent", "Elite"],
+    skillLabel: "Færdigheder",
+    skillLabelEn: "Skills",
+    skillGroups: [
+      { group: "Teknik", skills: ["Førsteberøring", "Pasning", "Dribling", "Afslutning", "Hovedspil"] },
+      { group: "Taktik", skills: ["Positionering", "Presspil", "Omstilling", "Spilopbygning"] },
+      { group: "Forsvar", skills: ["1v1 forsvar", "Tackling", "Opdækning"] },
+      { group: "Målmand", skills: ["Greb", "Udspil", "Feltarbejde", "1v1 redninger"] },
+    ],
+    competitionFormats: ["11-mands", "8-mands", "5-mands"],
+    testBattery: ["sprint_10m", "sprint_20m", "cmj", "yoyo", "agility_t_test"],
+    sessionLabel: "Fodboldtræning",
+    sessionLabelEn: "Football session",
+    hasMatchAnalysis: false,
+    hasWeightClasses: false,
+    hasTeamEvents: true,
+    positions: [
+      { key: "goalkeeper", labelKey: "positionGoalkeeper" },
+      { key: "defender", labelKey: "positionDefender" },
+      { key: "midfielder", labelKey: "positionMidfielder" },
+      { key: "forward", labelKey: "positionForward" },
+    ],
   },
 };
 
-export const SPORT_ORDER: SportSlug[] = ["taekwondo", "karate", "kickboxing", "fitness"];
+export const SPORT_ORDER: SportSlug[] = ["taekwondo", "karate", "kickboxing", "fitness", "football"];
 
 export const DEFAULT_SPORT: SportSlug = "taekwondo";
 

@@ -36,10 +36,11 @@ const CATEGORY_DOT: Record<string, string> = {
   plyometric: "bg-explosive",
 };
 
-const TYPE_BADGES: Record<string, { label: string; className: string; icon: typeof Shield }> = {
-  tkd: { label: "Technique", className: "bg-gradient-energy", icon: Shield },
-  gym: { label: "Gym Session", className: "bg-gradient-power", icon: Dumbbell },
-  recovery: { label: "Recovery", className: "bg-speed/20 text-speed", icon: Battery },
+// `label` is the English text of the PDF export; the screen uses `labelKey`.
+const TYPE_BADGES: Record<string, { label: string; labelKey: string; className: string; icon: typeof Shield }> = {
+  tkd: { label: "Technique", labelKey: "planBadgeTechnique", className: "bg-gradient-energy", icon: Shield },
+  gym: { label: "Gym Session", labelKey: "gymSession", className: "bg-gradient-power", icon: Dumbbell },
+  recovery: { label: "Recovery", labelKey: "sessionTypeRecovery", className: "bg-speed/20 text-speed", icon: Battery },
 };
 
 
@@ -615,7 +616,7 @@ export function AIPlanCard({ plan, onPlanUpdated, coachMode = false, athleteUser
                         )}
                       >
                         <SessIcon className="h-3.5 w-3.5" />
-                        {sess.label || sessConfig.label}
+                        {sess.label || t(sessConfig.labelKey as any)}
                       </button>
                     );
                   })}

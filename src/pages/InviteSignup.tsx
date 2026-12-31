@@ -66,19 +66,19 @@ export default function InviteSignup() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password.length < 8) {
-      toast({ title: "Adgangskoden skal være mindst 8 tegn", variant: "destructive" });
+      toast({ title: t("invPwMin"), variant: "destructive" });
       return;
     }
     if (age == null) {
-      toast({ title: "Indtast din fødselsdato", variant: "destructive" });
+      toast({ title: t("invEnterBirthDate"), variant: "destructive" });
       return;
     }
     if (isMinor && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail.trim())) {
-      toast({ title: "Indtast din værges e-mail", variant: "destructive" });
+      toast({ title: t("invEnterGuardianEmail"), variant: "destructive" });
       return;
     }
     if (!accepted) {
-      toast({ title: "Du skal acceptere vilkårene", variant: "destructive" });
+      toast({ title: t("invMustAccept"), variant: "destructive" });
       return;
     }
     setSubmitting(true);
@@ -112,7 +112,7 @@ export default function InviteSignup() {
       try { localStorage.setItem("invite_welcome_banner", "1"); } catch {}
       setStep("verify");
     } catch (err: any) {
-      toast({ title: "Fejl", description: err.message, variant: "destructive" });
+      toast({ title: t("invError"), description: err.message, variant: "destructive" });
     } finally {
       setSubmitting(false);
     }
@@ -133,12 +133,12 @@ export default function InviteSignup() {
 
 
   const headline = info.coach_name
-    ? `Din træner ${info.coach_name} har inviteret dig til SportsTalent`
-    : "Du er blevet inviteret til SportsTalent";
+    ? t("invHeadlineCoach").replace("{coach}", info.coach_name)
+    : t("invHeadline");
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      <PageMeta title="Tilmelding" description="Accepter invitation til Sportstalent" noindex />
+      <PageMeta title={t("invMetaTitle")} description={t("invMetaDesc")} noindex />
 
       <header className="px-5 pt-6 pb-4 flex items-center gap-3">
         <img src={logo} alt="Sportstalent" className="h-8 w-8 rounded-lg object-contain" />
@@ -155,14 +155,14 @@ export default function InviteSignup() {
                   <Badge variant="secondary" className="text-[10px] font-semibold">{info.club_name}</Badge>
                 )}
                 <p className="text-sm text-muted-foreground pt-1">
-                  Tager to minutter. Din træner kan se din træningslog og dine testresultater — din dagbog er din egen, medmindre du deler den.
+                  {t("invIntro")}
                 </p>
               </div>
 
               <Card className="border-l-4 border-l-primary">
                 <CardContent className="p-4">
                   <p className="text-sm text-foreground leading-relaxed">
-                    <span className="font-bold">Din klub har betalt din plads</span> — appen er gratis for dig. Ingen binding og intet betalingskort.
+                    <span className="font-bold">{t("invPaidBold")}</span> {t("invPaidRest")}
                   </p>
                 </CardContent>
               </Card>
@@ -170,7 +170,7 @@ export default function InviteSignup() {
 
               <div className="space-y-2">
                 <Button onClick={() => setStep("account")} className="w-full h-11 rounded-xl font-bold bg-landing-red hover:bg-landing-red/90 text-white">
-                  Acceptér invitation
+                  {t("invAccept")}
                 </Button>
               </div>
 
@@ -180,20 +180,20 @@ export default function InviteSignup() {
           {step === "account" && (
             <>
               <div>
-                <h1 className="text-2xl font-black tracking-tight text-foreground">Opret din konto</h1>
+                <h1 className="text-2xl font-black tracking-tight text-foreground">{t("invCreateAccount")}</h1>
               </div>
 
               <form onSubmit={submit} className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="name" className="text-xs font-medium">Fulde navn</Label>
+                  <Label htmlFor="name" className="text-xs font-medium">{t("invFullName")}</Label>
                   <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" className="h-11 rounded-xl" />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="email" className="text-xs font-medium">Email</Label>
+                  <Label htmlFor="email" className="text-xs font-medium">{t("invEmail")}</Label>
                   <Input id="email" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" autoCapitalize="none" className="h-11 rounded-xl" />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="password" className="text-xs font-medium">Adgangskode</Label>
+                  <Label htmlFor="password" className="text-xs font-medium">{t("invPassword")}</Label>
                   <div className="relative">
                     <Input
                       id="password"
@@ -203,9 +203,9 @@ export default function InviteSignup() {
                       required
                       minLength={8}
                       autoComplete="new-password"
-                      className="h-11 rounded-xl pr-10"
+                      className="h-11 rounded-xl pe-10"
                     />
-                    <button type="button" onClick={() => setShowPw((s) => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-label={showPw ? "Skjul" : "Vis"}>
+                    <button type="button" onClick={() => setShowPw((s) => !s)} className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-label={showPw ? t("invHide") : t("invShow")}>
                       {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
@@ -213,7 +213,7 @@ export default function InviteSignup() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="birthDate" className="text-xs font-medium">Fødselsdato</Label>
+                  <Label htmlFor="birthDate" className="text-xs font-medium">{t("invBirthDate")}</Label>
                   <Input
                     id="birthDate"
                     type="date"
@@ -224,15 +224,15 @@ export default function InviteSignup() {
                     className="h-11 rounded-xl"
                   />
                   {age != null && (
-                    <p className="text-[10px] text-muted-foreground/70">{age} år</p>
+                    <p className="text-[10px] text-muted-foreground/70">{t("invYears").replace("{age}", String(age))}</p>
                   )}
                 </div>
 
                 {isMinor && (
                   <div className="space-y-1.5 rounded-xl border border-primary/40 bg-primary/5 p-3">
-                    <Label htmlFor="guardianEmail" className="text-xs font-bold">Din værges e-mail</Label>
+                    <Label htmlFor="guardianEmail" className="text-xs font-bold">{t("invGuardianEmail")}</Label>
                     <p className="text-[11px] text-muted-foreground leading-relaxed">
-                      Du er under 18, så en forælder eller værge skal godkende, at klubben må bruge dine helbredsdata. Vi holder helbredsfunktionerne lukkede, indtil din værge har sagt ja.
+                      {t("invGuardianText")}
                     </p>
                     <Input
                       id="guardianEmail"
@@ -256,15 +256,15 @@ export default function InviteSignup() {
                     required
                   />
                   <span>
-                    Din klub og din træner kan se din træning, dine test og dine aftaler. Din dagbog og dine private noter deles ikke. Jeg accepterer{" "}
-                    <a href="/terms" target="_blank" rel="noreferrer" className="underline">vilkårene</a> og{" "}
-                    <a href="/privacy" target="_blank" rel="noreferrer" className="underline">privatlivspolitikken</a>.
+                    {t("invConsentText")}{" "}
+                    <a href="/terms" target="_blank" rel="noreferrer" className="underline">{t("invTerms")}</a> {t("invAnd")}{" "}
+                    <a href="/privacy" target="_blank" rel="noreferrer" className="underline">{t("invPrivacy")}</a>.
                   </span>
                 </label>
 
 
                 <Button type="submit" disabled={submitting} className="w-full h-11 rounded-xl font-bold bg-landing-red hover:bg-landing-red/90 text-white">
-                  {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : (<>Kom i gang <ArrowRight className="h-4 w-4 ml-1" /></>)}
+                  {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : (<>{t("invGetStarted")} <ArrowRight className="h-4 w-4 ms-1 rtl:rotate-180" /></>)}
                 </Button>
               </form>
             </>
@@ -273,11 +273,11 @@ export default function InviteSignup() {
           {step === "verify" && (
             <div className="text-center space-y-4">
               <div className="text-5xl">📬</div>
-              <h1 className="text-2xl font-black tracking-tight text-foreground">Bekræft din email</h1>
+              <h1 className="text-2xl font-black tracking-tight text-foreground">{t("invVerifyTitle")}</h1>
               <p className="text-sm text-muted-foreground">
-                Vi har sendt et bekræftelseslink til <span className="font-bold text-foreground">{email}</span>. Klik på linket for at aktivere din konto, log derefter ind og din invitation gennemføres automatisk.
+                {t("invVerifyBefore")} <span className="font-bold text-foreground">{email}</span>. {t("invVerifyAfter")}
               </p>
-              <p className="text-xs text-muted-foreground">Tjek også spam-mappen.</p>
+              <p className="text-xs text-muted-foreground">{t("invCheckSpam")}</p>
               <Button
                 type="button"
                 variant="outline"
@@ -296,12 +296,12 @@ export default function InviteSignup() {
                     });
                     if (error) throw error;
                     resend.start();
-                    toast({ title: "Mail sendt igen" });
+                    toast({ title: t("invResent") });
                   } catch (e: any) {
                     resend.startFromError(e?.message);
                     toast({
-                      title: "Vent lidt",
-                      description: "Vi kan kun sende én mail ad gangen. Prøv igen om lidt, og tjek din spam-mappe.",
+                      title: t("invWaitTitle"),
+                      description: t("invWaitDesc"),
                       variant: "destructive",
                     });
                   } finally {
@@ -312,8 +312,8 @@ export default function InviteSignup() {
                 {resend.sending
                   ? <Loader2 className="h-4 w-4 animate-spin" />
                   : resend.remaining > 0
-                    ? `Send mailen igen (${resend.remaining}s)`
-                    : "Send mailen igen"}
+                    ? `${t("invResend")} (${resend.remaining}s)`
+                    : t("invResend")}
               </Button>
             </div>
           )}

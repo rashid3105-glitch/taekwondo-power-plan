@@ -12,6 +12,7 @@ import { Loader2, Plus, Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/i18n/LanguageContext";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
 
 interface Props {
   athleteId: string;
@@ -23,6 +24,8 @@ interface Props {
 export function CoachCreateCompetitionDialog({ athleteId, athleteName, onCreated, triggerLabel }: Props) {
   const { t } = useLanguage();
   const { toast } = useToast();
+  const { profile: sportProfile } = useMySportProfile();
+  const showWeightClass = sportProfile.hasWeightClasses;
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [name, setName] = useState("");
@@ -47,7 +50,7 @@ export function CoachCreateCompetitionDialog({ athleteId, athleteName, onCreated
           athlete_id: athleteId,
           name,
           event_date: date,
-          weight_class_kg: weightClass ? parseFloat(weightClass) : null,
+          weight_class_kg: showWeightClass && weightClass ? parseFloat(weightClass) : null,
           priority,
           location: location || null,
         },
@@ -87,14 +90,16 @@ export function CoachCreateCompetitionDialog({ athleteId, athleteName, onCreated
             <Label className="text-xs">{t("competitionsDate")} *</Label>
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
-          <div>
-            <Label className="text-xs">{t("competitionsWeightClass")}</Label>
-            <Input
-              type="number" inputMode="decimal" step="0.1"
-              value={weightClass} onChange={(e) => setWeightClass(e.target.value)}
-              placeholder="67.5"
-            />
-          </div>
+          {showWeightClass && (
+            <div>
+              <Label className="text-xs">{t("competitionsWeightClass")}</Label>
+              <Input
+                type="number" inputMode="decimal" step="0.1"
+                value={weightClass} onChange={(e) => setWeightClass(e.target.value)}
+                placeholder="67.5"
+              />
+            </div>
+          )}
           <div>
             <Label className="text-xs">{t("competitionsPriority")}</Label>
             <Select value={priority} onValueChange={(v) => setPriority(v as any)}>

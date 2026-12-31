@@ -87,6 +87,21 @@ export function currentTrendKgPerWeek(logs: WeightPoint[], days = 21): number | 
   return ((last.avg - first.avg) / spanDays) * 7;
 }
 
+/** Football has no weight classes or weight cutting, so no weight-loss goal is offered. */
+export function sportAllowsWeightLoss(sportSlug?: string | null): boolean {
+  return sportSlug !== "football";
+}
+
+/**
+ * The goal the nutrition plan works from. A weight-loss goal stored on an
+ * athlete whose sport does not allow it counts as maintenance.
+ */
+export function goalForSport<G extends WeightGoal>(goal: G | null | undefined, sportSlug?: string | null): G | null {
+  if (!goal) return null;
+  if (sportAllowsWeightLoss(sportSlug) || goal.direction !== "loss") return goal;
+  return { ...goal, direction: "maintain", target_weight_kg: goal.start_weight_kg, rate_kg_per_week: 0, target_date: null };
+}
+
 export function inferDirection(startKg: number, targetKg: number): WeightGoal["direction"] {
   const diff = targetKg - startKg;
   if (Math.abs(diff) < 0.3) return "maintain";

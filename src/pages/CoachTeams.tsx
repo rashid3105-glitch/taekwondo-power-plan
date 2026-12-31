@@ -6,6 +6,8 @@ import { ArrowLeft, Plus, Pencil, Check, X, ChevronUp, ChevronDown, Users, Searc
 import { useActiveClub } from "@/contexts/ActiveClubContext";
 import { ClubSwitcher } from "@/components/ClubSwitcher";
 import { useLanguage } from "@/i18n/LanguageContext";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
+import { sportT } from "@/lib/sportTerms";
 import { useRole } from "@/contexts/RoleContext";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
@@ -28,7 +30,9 @@ interface MemberOption { id: string; name: string; }
 
 export default function CoachTeams() {
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { t: baseT } = useLanguage();
+  const { profile: sportProfile } = useMySportProfile();
+  const t = useMemo(() => sportT(sportProfile.slug, baseT as (key: string) => string), [sportProfile.slug, baseT]);
   const { activeClubId } = useActiveClub();
   const { hasCoachRole, loading: roleLoading } = useRole();
 
@@ -233,7 +237,7 @@ export default function CoachTeams() {
         <button onClick={() => navigate(-1)} aria-label={t("back")} className="p-1 -ml-1 text-white/70 hover:text-white">
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <h1 className="text-heading flex-1">{t("clubTeamsTitle")}</h1>
+        <h1 className="text-heading flex-1" style={sportProfile.hasTeamEvents ? { color: "white" } : undefined}>{t("clubTeamsTitle")}</h1>
         <ClubSwitcher />
       </header>
 
@@ -354,7 +358,8 @@ export default function CoachTeams() {
                             >
                               <Trash2 className="h-4 w-4" /> {t("clubTeamDelete")}
                             </Button>
-                            <Button size="sm" variant="outline" onClick={() => openMembers(team)}>
+                            <Button size="sm" variant="outline" onClick={() => openMembers(team)}
+                              className={sportProfile.hasTeamEvents ? "h-11 bg-transparent text-white border-white/20 hover:bg-white/10 hover:text-white" : undefined}>
                               {t("clubTeamManageMembers")}
                             </Button>
                           </div>

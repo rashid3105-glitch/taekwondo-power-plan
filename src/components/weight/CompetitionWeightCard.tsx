@@ -3,6 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Trophy, AlertTriangle, ShieldCheck } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageContext";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
 import { assessSafety, daysBetween, movingAverage, todayISO, type WeightPoint } from "@/lib/weightPlanner";
 
 interface Competition {
@@ -20,10 +21,12 @@ interface Props {
 
 export function CompetitionWeightCard({ competition, logs, age }: Props) {
   const { t } = useLanguage();
+  const { profile: sportProfile } = useMySportProfile();
 
   const ma = useMemo(() => movingAverage(logs), [logs]);
   const current = ma.length ? ma[ma.length - 1].avg : null;
 
+  if (!sportProfile.hasWeightClasses) return null;
   if (!competition || !competition.weight_class_kg || current == null) return null;
 
   const days = Math.max(0, daysBetween(todayISO(), competition.event_date));

@@ -63,6 +63,51 @@ export function uid() {
   return Math.random().toString(36).slice(2, 10);
 }
 
+/** The default description of each automatically generated phase. */
+export interface PhaseWording {
+  base: string;
+  general: string;
+  specific: string;
+  sharpen: (event: string) => string;
+  peak: (event: string) => string;
+  deload: string;
+  offSeason: string;
+  maintain: string;
+  reflect: string;
+}
+
+/** The original wording, used by every sport except football. */
+export const DEFAULT_PHASE_WORDING: PhaseWording = {
+  base: "Build a broad base of conditioning, technique volume, and resilience.",
+  general: "Build aerobic base, foundational strength, and high-volume technique work.",
+  specific: "Sport-specific intensity, sparring volume, and competition-pace drills.",
+  sharpen: (event) => `Sharpen for ${event}: combinations, scenarios, weight management.`,
+  peak: (event) => `Final peak for ${event}: low volume, high specificity, full recovery.`,
+  deload: "Active recovery, mobility, mental reset after competition.",
+  offSeason: "Off-season decompression, cross-training, mental break.",
+  maintain: "Maintain competition readiness.",
+  reflect: "Active recovery and reflection.",
+};
+
+/**
+ * Football has no sparring and no weight management: its phases are described
+ * with match play and matches, in the coach's language.
+ */
+export function phaseWordingFor(sportSlug: string | null | undefined, t: (key: string) => string): PhaseWording {
+  if (sportSlug !== "football") return DEFAULT_PHASE_WORDING;
+  return {
+    base: t("seasonFbDescBase"),
+    general: t("seasonFbDescGeneral"),
+    specific: t("seasonFbDescSpecific"),
+    sharpen: (event) => t("seasonFbDescSharpen").replace("{event}", event),
+    peak: (event) => t("seasonFbDescPeak").replace("{event}", event),
+    deload: t("seasonFbDescDeload"),
+    offSeason: t("seasonFbDescOffSeason"),
+    maintain: t("seasonFbDescMaintain"),
+    reflect: t("seasonFbDescReflect"),
+  };
+}
+
 /**
  * Auto-generate a sensible default macrocycle:
  * - 6 wk General Prep → 4 wk Specific Prep → competition block around each A event → 1 wk transition at end.
@@ -71,28 +116,29 @@ export function uid() {
 export function generateDefaultPhases(
   seasonStart: string,
   seasonEnd: string,
-  aEvents: { date: string; label: string }[] = []
+  aEvents: { date: string; label: string }[] = [],
+  wording: PhaseWording = DEFAULT_PHASE_WORDING,
 ): SeasonPhase[] {
   const out: SeasonPhase[] = [];
   let cursor = seasonStart;
   const totalWeeks = weeksBetween(seasonStart, seasonEnd);
 
   if (totalWeeks < 6) {
-    out.push(makePhase("general_prep", cursor, seasonEnd, "Build a broad base of conditioning, technique volume, and resilience."));
+    out.push(makePhase("general_prep", cursor, seasonEnd, wording.base));
     return out;
   }
 
   // GPP: first 6 weeks (or 40% of season, whichever shorter)
   const gppWeeks = Math.min(6, Math.floor(totalWeeks * 0.4));
   const gppEnd = addDays(cursor, gppWeeks * 7 - 1);
-  out.push(makePhase("general_prep", cursor, gppEnd, "Build aerobic base, foundational strength, and high-volume technique work."));
+  out.push(makePhase("general_prep", cursor, gppEnd, wording.general));
   cursor = addDays(gppEnd, 1);
 
   // SPP: next 4 weeks (or 30% of remaining)
   const remaining = weeksBetween(cursor, seasonEnd);
   const sppWeeks = Math.min(4, Math.max(2, Math.floor(remaining * 0.3)));
   const sppEnd = addDays(cursor, sppWeeks * 7 - 1);
-  out.push(makePhase("specific_prep", cursor, sppEnd, "Sport-specific intensity, sparring volume, and competition-pace drills."));
+  out.push(makePhase("specific_prep", cursor, sppEnd, wording.specific));
   cursor = addDays(sppEnd, 1);
 
   // For each A event, a 2-week peak before, 1-week deload after
@@ -101,11 +147,11 @@ export function generateDefaultPhases(
     const peakStart = addDays(ev.date, -14);
     if (peakStart > cursor && peakStart < seasonEnd) {
       // Fill gap with competition prep
-      out.push(makePhase("competition", cursor, addDays(peakStart, -1), `Sharpen for ${ev.label}: combinations, scenarios, weight management.`));
-      out.push(makePhase("peak", peakStart, ev.date, `Final peak for ${ev.label}: low volume, high specificity, full recovery.`));
+      out.push(makePhase("competition", cursor, addDays(peakStart, -1), wording.sharpen(ev.label)));
+      out.push(makePhase("peak", peakStart, ev.date, wording.peak(ev.label)));
       const deloadEnd = addDays(ev.date, 7);
       if (deloadEnd <= seasonEnd) {
-        out.push(makePhase("deload", addDays(ev.date, 1), deloadEnd, "Active recovery, mobility, mental reset after competition."));
+        out.push(makePhase("deload", addDays(ev.date, 1), deloadEnd, wording.deload));
         cursor = addDays(deloadEnd, 1);
       } else cursor = addDays(ev.date, 1);
     }
@@ -115,11 +161,11 @@ export function generateDefaultPhases(
   if (cursor < seasonEnd) {
     const remainingWeeks = weeksBetween(cursor, seasonEnd);
     if (remainingWeeks <= 2) {
-      out.push(makePhase("transition", cursor, seasonEnd, "Off-season decompression, cross-training, mental break."));
+      out.push(makePhase("transition", cursor, seasonEnd, wording.offSeason));
     } else {
       const compEnd = addDays(seasonEnd, -7);
-      out.push(makePhase("competition", cursor, compEnd, "Maintain competition readiness."));
-      out.push(makePhase("transition", addDays(compEnd, 1), seasonEnd, "Active recovery and reflection."));
+      out.push(makePhase("competition", cursor, compEnd, wording.maintain));
+      out.push(makePhase("transition", addDays(compEnd, 1), seasonEnd, wording.reflect));
     }
   }
 

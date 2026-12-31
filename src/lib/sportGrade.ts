@@ -90,8 +90,53 @@ export function gradeLabelFor(
   if (profile.slug === "taekwondo") {
     return t("beltLevel");
   }
-  // Phase 2: use config labels. Full i18n arrives in phase 5.
+  // Karate keeps "Bælte"/"Belt" in Danish and English as before.
+  const key = GRADE_FIELD_KEY[profile.slug];
+  if (key) return t(key);
   return locale === "da" ? profile.gradeLabel : profile.gradeLabelEn;
+}
+
+const GRADE_FIELD_KEY: Partial<Record<SportSlug, string>> = {
+  karate: "gradeFieldBelt",
+  kickboxing: "gradeFieldLevel",
+  football: "gradeFieldLevel",
+  fitness: "gradeFieldTrainingLevel",
+};
+
+/**
+ * Display translations for stored level values. The stored values stay Danish
+ * (they are what profiles.belt_level holds); only the label is translated.
+ * Karate kyu/dan values are shown as stored.
+ */
+export const LEVEL_LABEL_KEYS: Partial<Record<SportSlug, Record<string, string>>> = {
+  football: {
+    "Begynder": "levelBeginner",
+    "Bredde": "levelRecreational",
+    "Øvet": "levelIntermediate",
+    "Talent": "levelTalent",
+    "Elite": "levelElite",
+  },
+  kickboxing: {
+    "Begynder": "levelBeginner",
+    "Let øvet": "levelLightlyTrained",
+    "Øvet": "levelIntermediate",
+    "Klubkonkurrence": "levelClubCompetition",
+    "Nationalt niveau": "levelNational",
+    "Landshold": "levelNationalTeam",
+    "Elite/senior A": "levelEliteSeniorA",
+  },
+  fitness: {
+    "Nybegynder": "levelNovice",
+    "Let øvet": "levelLightlyTrained",
+    "Øvet": "levelIntermediate",
+    "Avanceret": "levelAdvanced",
+    "Elite": "levelElite",
+  },
+};
+
+function levelLabel(slug: SportSlug, value: string, t: (key: string) => string): string {
+  const key = LEVEL_LABEL_KEYS[slug]?.[value];
+  return key ? t(key) : value;
 }
 
 /**
@@ -116,7 +161,7 @@ export function formatGrade(
     if (key) return t(key);
     return value;
   }
-  return value;
+  return levelLabel(profile.slug, value, t);
 }
 
 /**
@@ -148,5 +193,20 @@ export function gradeOptionLabel(
     if (key) return t(key);
     return option;
   }
-  return option;
+  return levelLabel(profile.slug, option, t);
+}
+
+/**
+ * Grade to store for an athlete. Taekwondo keeps its value untouched; other
+ * sports never get the taekwondo default ("white") or any grade outside their
+ * own ladder — they fall back to the sport's first grade.
+ */
+export function gradeToSave(sportSlug: string | null | undefined, value: string | null | undefined): string {
+  const profile = getSportProfile(sportSlug);
+  if (profile.slug === "taekwondo") return value || "white";
+  if (value && profile.grades.includes(value)) return value;
+  const isTkdValue = !!value && (value.toLowerCase() in TKD_BELT_KEYS || TKD_BELT_ORDER.includes(value.toLowerCase()));
+  // Unknown legacy values are kept; only empty and taekwondo values are replaced.
+  if (value && !isTkdValue) return value;
+  return profile.grades[0] ?? value ?? "";
 }

@@ -9,6 +9,13 @@ import { EXERCISE_CATEGORY_STYLE } from "@/lib/exerciseCategoryStyle";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { YouTubeEmbed } from "@/components/YouTubeEmbed";
 import type { TranslationKey } from "@/i18n/translations";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
+import type { SportProfile } from "@/config/sportProfiles";
+
+/** Sport word added to the video search, e.g. "football"; fitness adds none. */
+export function videoSearchSport(sport: SportProfile): string {
+  return sport.slug === "fitness" ? "exercise" : sport.nameEn.toLowerCase();
+}
 
 const GOAL_LABEL_KEY: Record<string, TranslationKey> = {
   speed: "goalSpeed",
@@ -40,6 +47,7 @@ interface ExerciseCardProps {
 export function ExerciseCard({ exercise, index }: ExerciseCardProps) {
   const [expanded, setExpanded] = useState(false);
   const { t } = useLanguage();
+  const { profile: sportProfile } = useMySportProfile();
   const goals = getExerciseGoals(exercise);
   const risk = getRiskLevel(exercise);
   const catStyle = EXERCISE_CATEGORY_STYLE[exercise.category];
@@ -47,7 +55,7 @@ export function ExerciseCard({ exercise, index }: ExerciseCardProps) {
 
   const youtubeHref = exercise.videoId
     ? `https://www.youtube.com/watch?v=${exercise.videoId}`
-    : `https://www.youtube.com/results?search_query=${encodeURIComponent(exercise.name + " taekwondo tutorial")}`;
+    : `https://www.youtube.com/results?search_query=${encodeURIComponent(`${exercise.name} ${videoSearchSport(sportProfile)} tutorial`)}`;
 
   return (
     <div className="rounded-lg border border-border bg-secondary/30 overflow-hidden transition-all">

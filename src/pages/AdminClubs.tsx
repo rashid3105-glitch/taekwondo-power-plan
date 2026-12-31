@@ -19,12 +19,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { DEFAULT_SPORT, SPORT_ORDER, type SportSlug } from "@/config/sportProfiles";
+import { sportName } from "@/lib/sportTerms";
 import { ClubBrandingSection } from "@/components/admin/ClubBrandingSection";
 
 
 interface Club {
   id: string;
   name: string;
+  sport: SportSlug;
   max_athletes: number;
   share_coach_notes: boolean;
   license_active: boolean;
@@ -51,11 +54,12 @@ export default function AdminClubs() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [newClubName, setNewClubName] = useState("");
   const [newClubMax, setNewClubMax] = useState(5);
+  const [newClubSport, setNewClubSport] = useState<SportSlug>(DEFAULT_SPORT);
   const [creating, setCreating] = useState(false);
   const [licenseFilter, setLicenseFilter] = useState<"active" | "inactive" | "deactivated" | "all">("active");
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
 
   useEffect(() => {
     const init = async () => {
@@ -72,7 +76,7 @@ export default function AdminClubs() {
   const loadClubs = async () => {
     const { data, error } = await supabase
       .from("clubs" as any)
-      .select("id, name, max_athletes, share_coach_notes, license_active, deleted_at")
+      .select("id, name, max_athletes, share_coach_notes, license_active, deleted_at, sport")
       .order("name");
 
     if (error) {
@@ -137,7 +141,8 @@ export default function AdminClubs() {
     if (!orig) return false;
     return orig.max_athletes !== club.max_athletes
       || orig.share_coach_notes !== club.share_coach_notes
-      || orig.license_active !== club.license_active;
+      || orig.license_active !== club.license_active
+      || orig.sport !== club.sport;
   };
 
   const saveClub = async (club: Club) => {
@@ -146,6 +151,7 @@ export default function AdminClubs() {
       const { error } = await supabase
         .from("clubs" as any)
         .update({
+          sport: club.sport,
           max_athletes: club.max_athletes,
           share_coach_notes: club.share_coach_notes,
           license_active: club.license_active,
@@ -167,11 +173,12 @@ export default function AdminClubs() {
     setCreating(true);
     try {
       const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-      const { error } = await supabase.from("clubs" as any).insert({ name, slug, max_athletes: newClubMax } as any);
+      const { error } = await supabase.from("clubs" as any).insert({ name, slug, max_athletes: newClubMax, sport: newClubSport } as any);
       if (error) throw error;
       toast({ title: t("clubCreated") || "Club created" });
       setNewClubName("");
       setNewClubMax(5);
+      setNewClubSport(DEFAULT_SPORT);
       await loadClubs();
     } catch (err: any) {
       toast({ title: t("error"), description: describeError(err), variant: "destructive" });
@@ -279,6 +286,16 @@ export default function AdminClubs() {
               className="flex-1"
               onKeyDown={(e) => e.key === "Enter" && createClub()}
             />
+            <Select value={newClubSport} onValueChange={(value) => setNewClubSport(value as SportSlug)}>
+              <SelectTrigger aria-label={t("profileSport")} className="w-full sm:w-40 h-11">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SPORT_ORDER.map((slug) => (
+                  <SelectItem key={slug} value={slug}>{sportName(slug, locale, t)}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground whitespace-nowrap">{t("maxAthletes")}:</span>
               <Input
@@ -341,6 +358,17 @@ export default function AdminClubs() {
                   />
                 </div>
               </div>
+
+              <Select value={club.sport ?? DEFAULT_SPORT} onValueChange={(value) => updateLocal(club.id, { sport: value as SportSlug })} disabled={deactivated}>
+                <SelectTrigger aria-label={`${t("profileSport")} — ${club.name}`} className="h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SPORT_ORDER.map((slug) => (
+                    <SelectItem key={slug} value={slug}>{sportName(slug, locale, t)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
               {deactivated && (
                 <div className="rounded-md border border-destructive/30 bg-background/60 px-3 py-2 space-y-1">

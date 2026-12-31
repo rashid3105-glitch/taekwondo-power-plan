@@ -62,6 +62,9 @@ export const HARD_DELETE: Array<{ table: string; column: string }> = [
   { table: "user_roles", column: "user_id" },
   { table: "workout_log_feedback", column: "athlete_id" },
   { table: "coach_athletes", column: "athlete_id" },
+  // Team events: the player's own answers and attendance records.
+  { table: "team_event_responses", column: "user_id" },
+  { table: "team_event_records", column: "user_id" },
   { table: "diary_comments", column: "diary_entry_id" /* via diary_entries */ },
 ];
 
@@ -89,6 +92,10 @@ export const ANONYMIZE: Array<{ table: string; column: string; nullable: boolean
   { table: "athlete_week_technique_focus", column: "created_by", nullable: true },
   { table: "coach_invites", column: "coach_id", nullable: false },
   { table: "coach_license_fields", column: "coach_id", nullable: false },
+  // Team events: the event and other players' rows stay; only the author reference goes.
+  { table: "team_events", column: "created_by", nullable: true },
+  { table: "team_event_responses", column: "responded_by", nullable: true },
+  { table: "team_event_records", column: "recorded_by", nullable: true },
 ];
 
 export const STORAGE_BUCKETS: Array<{ bucket: string; prefix: (uid: string) => string }> = [

@@ -4,6 +4,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+import { resolveAthleteSport } from "../_shared/athleteSport.ts";
+import type { SportContext } from "../_shared/sportContext.ts";
+import { buildMonthlyReportPrompts } from "./prompts.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -201,28 +204,14 @@ async function collectMetrics(
   };
 }
 
-async function callLLM(metrics: any, locale: string) {
+async function callLLM(metrics: any, locale: string, sportCtx: SportContext) {
   const langName = LANG_NAMES[locale] || "Danish";
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
   if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY missing");
 
-  const systemPrompt = `You are an experienced head coach in elite combat sports writing a private monthly development report ABOUT one of your athletes, addressed to a fellow coach. Tone: senior head coach reviewing the month — sober, specific, warm but direct. No machine-speak, no meta-language about data or models, no buzzwords. Never use the letters "AI" or the word "automatically generated". Write 4–8 short paragraphs in ${langName}. End with 2–3 concrete focus points for the coming month as a short bulleted list (use "- " bullets).
+  
 
-Cover, when data is present:
-1) Training volume & rhythm
-2) Mental state and confidence trend
-3) Physical test progression
-4) Daily life signals (diary mood/energy) and recovery indicators (sleep/HRV/resting HR) — only if wearable data exists; otherwise skip this entirely without mentioning the absence.
-
-Do not invent numbers. Do NOT invent topics that are not in the data — in particular: never mention injuries, illness, family events, school, weight changes, or competitions unless those topics are explicitly present in the JSON (e.g. diary.injury_entries > 0, or a competition entry is listed). If diary.injury_entries is 0, do not write about injuries at all. Refer to the athlete neutrally as "the athlete" — no names are provided.`;
-
-  const userPrompt = `Subject: the athlete
-Period: ${metrics.period.year}-${String(metrics.period.month).padStart(2, "0")}
-
-Structured month data (JSON):
-${JSON.stringify(metrics, null, 2)}
-
-Write the monthly development report now in ${langName}.`;
+  const { systemPrompt, userPrompt } = buildMonthlyReportPrompts(sportCtx, { langName, metrics });
 
   const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
     method: "POST",
@@ -335,7 +324,9 @@ serve(async (req) => {
     const locale = (profile?.default_locale as string) || "da";
 
     const metrics = await collectMetrics(admin, athleteId, year, month);
-    const summary = await callLLM(metrics, locale);
+    // The athlete's own club decides the sport (a coach's club is never used).
+    const sportCtx = await resolveAthleteSport(admin, athleteId);
+    const summary = await callLLM(metrics, locale, sportCtx);
 
     const { data: upserted, error: upsertErr } = await admin
       .from("monthly_development_reports")

@@ -2,7 +2,7 @@
 // Used by generators (generate-plan) so prompts are sport-aware instead of
 // hardcoded to taekwondo.
 
-export type SportSlug = "taekwondo" | "karate" | "kickboxing" | "fitness";
+export type SportSlug = "taekwondo" | "karate" | "kickboxing" | "fitness" | "football";
 
 export interface SportProfile {
   slug: SportSlug;
@@ -17,6 +17,13 @@ export interface SportProfile {
   sessionLabel: string;
   sessionLabelEn: string;
   hasMatchAnalysis: boolean;
+  /** Whether competitions use weight classes (weigh-in, weight cut). */
+  hasWeightClasses: boolean;
+  /** Whether the club uses team events (trainings and matches with answers, attendance and load). */
+  hasTeamEvents: boolean;
+  grades?: string[];
+  testBattery?: string[];
+  positions?: { key: string; labelKey: string }[];
   /** Disciplines the sport distinguishes between (empty = no discipline split). */
   disciplines: { key: string; label: string; focus: string }[];
   /** Physical demands the S&C program must serve. */
@@ -42,6 +49,8 @@ export const SPORT_PROFILES: Record<SportSlug, SportProfile> = {
     sessionLabel: "Taekwondo-træning",
     sessionLabelEn: "Taekwondo session",
     hasMatchAnalysis: true,
+    hasWeightClasses: true,
+    hasTeamEvents: false,
     disciplines: [
       {
         key: "sparring",
@@ -86,6 +95,8 @@ export const SPORT_PROFILES: Record<SportSlug, SportProfile> = {
     sessionLabelEn: "Karate session",
     // Taekwondo-only feature for now — no karate technique vocabulary yet.
     hasMatchAnalysis: false,
+    hasWeightClasses: true,
+    hasTeamEvents: false,
     disciplines: [
       {
         key: "sparring",
@@ -126,6 +137,8 @@ export const SPORT_PROFILES: Record<SportSlug, SportProfile> = {
     sessionLabelEn: "Kickboxing session",
     // Taekwondo-only feature for now — no kickboxing technique vocabulary yet.
     hasMatchAnalysis: false,
+    hasWeightClasses: true,
+    hasTeamEvents: false,
     disciplines: [],
     demands: [
       "repeated high-intensity rounds (2-3 min work, 1 min rest)",
@@ -152,12 +165,55 @@ export const SPORT_PROFILES: Record<SportSlug, SportProfile> = {
     sessionLabel: "Træningspas",
     sessionLabelEn: "Training session",
     hasMatchAnalysis: false,
+    hasWeightClasses: false,
+    hasTeamEvents: false,
     disciplines: [],
     demands: [
       "balanced full-body strength development",
       "aerobic base and work capacity",
       "joint health and mobility",
       "sustainable progression the athlete can keep up long term",
+    ],
+  },
+  football: {
+    slug: "football",
+    name: "Fodbold",
+    nameEn: "Football",
+    gradeLabel: "Niveau",
+    gradeLabelEn: "Level",
+    grades: ["Begynder", "Bredde", "Øvet", "Talent", "Elite"],
+    skillLabel: "Færdigheder",
+    skillLabelEn: "Skills",
+    skillGroups: [
+      { group: "Technique", skills: ["First touch", "Passing", "Dribbling", "Finishing", "Heading"] },
+      { group: "Tactics", skills: ["Positioning", "Pressing", "Transitions", "Build-up play"] },
+      { group: "Defence", skills: ["1v1 defending", "Tackling", "Marking"] },
+      { group: "Goalkeeping", skills: ["Handling", "Distribution", "Penalty-area control", "1v1 saves"] },
+    ],
+    competitionFormats: ["11-mands", "8-mands", "5-mands"],
+    testBattery: ["sprint_10m", "sprint_20m", "cmj", "yoyo", "agility_t_test"],
+    sessionLabel: "Fodboldtræning",
+    sessionLabelEn: "Football session",
+    hasMatchAnalysis: false,
+    hasWeightClasses: false,
+    hasTeamEvents: true,
+    positions: [
+      { key: "goalkeeper", labelKey: "positionGoalkeeper" },
+      { key: "defender", labelKey: "positionDefender" },
+      { key: "midfielder", labelKey: "positionMidfielder" },
+      { key: "forward", labelKey: "positionForward" },
+    ],
+    disciplines: [
+      { key: "goalkeeper", label: "Goalkeeper", focus: "- Explosive jumps and lateral dives\n- Reaction speed and short accelerations\n- Shoulder, trunk and landing robustness" },
+      { key: "defender", label: "Defender", focus: "- Recovery sprints and repeated accelerations\n- Deceleration and lateral changes of direction\n- Strength for duels and aerial challenges" },
+      { key: "midfielder", label: "Midfielder", focus: "- Aerobic capacity for sustained full-match work\n- Repeated sprint ability and quick recovery\n- Acceleration, deceleration and multidirectional agility" },
+      { key: "forward", label: "Forward", focus: "- Explosive acceleration and sprint speed\n- Repeated high-intensity runs and changes of direction\n- Lower-body power and hamstring/groin robustness" },
+    ],
+    demands: [
+      "repeated sprint ability",
+      "aerobic capacity for a full match",
+      "acceleration/deceleration and change of direction",
+      "hamstring/groin/knee/ankle robustness",
     ],
   },
 };
@@ -167,4 +223,16 @@ export const DEFAULT_SPORT: SportSlug = "taekwondo";
 export function getSportProfile(slug?: string | null): SportProfile {
   const key = (slug || "").trim().toLowerCase() as SportSlug;
   return SPORT_PROFILES[key] ?? SPORT_PROFILES[DEFAULT_SPORT];
+}
+
+
+/** Football positions are optional context; legacy combat disciplines keep their fallback. */
+export function getActiveDiscipline(sport: SportProfile, key?: string | null) {
+  return sport.disciplines.find((d) => d.key === key)
+    ?? (sport.slug === "football" ? null : sport.disciplines[0] ?? null);
+}
+
+/** True when the value is a discipline or position of this sport. */
+export function isValidDiscipline(sport: SportProfile, key: unknown): key is string {
+  return typeof key === "string" && sport.disciplines.some((d) => d.key === key);
 }

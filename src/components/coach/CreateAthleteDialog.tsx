@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -18,7 +18,9 @@ import { Loader2, UserPlus, Building } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { useSportProfile } from "@/hooks/useSportProfile";
 import { GradePicker } from "@/components/GradePicker";
-import { isTkdBeltSystem } from "@/lib/sportGrade";
+import { gradeLabelFor, gradeToSave, isTkdBeltSystem } from "@/lib/sportGrade";
+import { DisciplinePicker } from "@/components/DisciplinePicker";
+import { disciplineFieldLabel, disciplineToSave, hasDisciplinePicker } from "@/lib/sportDiscipline";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { validatePassword } from "@/lib/passwordValidation";
@@ -36,7 +38,7 @@ interface Props {
 }
 
 export function CreateAthleteDialog({ disabled, onCreated, countLabel, open: openProp, onOpenChange, hideTrigger }: Props) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { toast } = useToast();
   const { activeClubId, activeMembership, setActiveClubId } = useActiveClub();
   const { profile: sportProfile } = useSportProfile(activeClubId);
@@ -52,7 +54,11 @@ export function CreateAthleteDialog({ disabled, onCreated, countLabel, open: ope
   const [birthDate, setBirthDate] = useState("");
   const [belt, setBelt] = useState(() => isTkdBeltSystem(sportProfile.slug) ? "white" : sportProfile.grades[0] || "");
   const [expYears, setExpYears] = useState("");
-  const [discipline, setDiscipline] = useState("sparring");
+  // The club's sport loads after first render: never keep a taekwondo belt for another sport.
+  useEffect(() => {
+    setBelt((current) => gradeToSave(sportProfile.slug, current));
+  }, [sportProfile.slug]);
+  const [discipline, setDiscipline] = useState<string | null>("sparring");
   const [parentEmail, setParentEmail] = useState("");
   const [creating, setCreating] = useState(false);
 
@@ -105,9 +111,9 @@ export function CreateAthleteDialog({ disabled, onCreated, countLabel, open: ope
           password,
           age: ageNum,
           birth_date: birthDate,
-          belt_level: belt,
+          belt_level: gradeToSave(sportProfile.slug, belt),
           experience_years: expYears ? parseInt(expYears) : null,
-          discipline,
+          discipline: disciplineToSave(sportProfile.slug, discipline) ?? null,
           parent_email: isMinor ? parentEmail.trim() : null,
           club_id: activeClubId,
         },
@@ -319,19 +325,19 @@ export function CreateAthleteDialog({ disabled, onCreated, countLabel, open: ope
 
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <Label className="text-xs">{isTkd ? t("beltLevel") : sportProfile.gradeLabelEn}</Label>
+                <Label className="text-xs">{gradeLabelFor(sportProfile.slug, t, locale)}</Label>
                 <GradePicker profile={sportProfile} value={belt} onChange={setBelt} className="h-9" />
               </div>
-              {isTkd && (
+              {hasDisciplinePicker(sportProfile.slug) && (
                 <div className="space-y-1">
-                  <Label className="text-xs">{t("discipline")}</Label>
-                  <Select value={discipline} onValueChange={setDiscipline}>
-                    <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="sparring">{t("sparring")}</SelectItem>
-                      <SelectItem value="poomsae">{t("poomsae")}</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label className="text-xs">{disciplineFieldLabel(sportProfile.slug, t)}</Label>
+                  <DisciplinePicker
+                    sport={sportProfile.slug}
+                    value={discipline}
+                    onChange={setDiscipline}
+                    className="h-9"
+                    ariaLabel={disciplineFieldLabel(sportProfile.slug, t)}
+                  />
                 </div>
               )}
             </div>

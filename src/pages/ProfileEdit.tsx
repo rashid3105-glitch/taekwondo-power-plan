@@ -10,7 +10,9 @@ import { useLanguage } from "@/i18n/LanguageContext";
 import { useAvatarUrl } from "@/hooks/useAvatarUrl";
 import { toast } from "sonner";
 import { useSportProfile } from "@/hooks/useSportProfile";
-import { gradeLabelFor, gradeOptions, gradeOptionLabel } from "@/lib/sportGrade";
+import { gradeLabelFor, gradeOptions, gradeOptionLabel, gradeToSave } from "@/lib/sportGrade";
+import { DisciplinePicker } from "@/components/DisciplinePicker";
+import { disciplineFieldLabel, disciplineToSave, hasDisciplinePicker } from "@/lib/sportDiscipline";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { GOAL_OPTIONS } from "@/config/goals";
 
@@ -68,7 +70,8 @@ export default function ProfileEdit() {
   const [beltLevel, setBeltLevel] = useState("");
   const [weightKg, setWeightKg] = useState<string>("");
   const [heightCm, setHeightCm] = useState<string>("");
-  const [discipline, setDiscipline] = useState("sparring");
+  const [discipline, setDiscipline] = useState<string | null>("sparring");
+  const [storedDiscipline, setStoredDiscipline] = useState<string | null>(null);
   const [goals, setGoals] = useState<string[]>([]);
   const [newGoal, setNewGoal] = useState("");
 
@@ -106,6 +109,7 @@ export default function ProfileEdit() {
         setWeightKg(p.weight_kg != null ? String(p.weight_kg) : "");
         setHeightCm((p as any).height_cm != null ? String((p as any).height_cm) : "");
         setDiscipline(p.discipline ?? "sparring");
+        setStoredDiscipline(p.discipline ?? null);
         setGoals(Array.isArray(p.goals) ? (p.goals as string[]).filter(Boolean) : []);
         setAvatarUrl(p.avatar_url ?? null);
         setLicenseValues(((p as any).license_values ?? {}) as Record<string, LicenseValue>);
@@ -255,13 +259,14 @@ export default function ProfileEdit() {
         }
       }
 
+      const disciplineValue = disciplineToSave(sportProfile.slug, discipline, storedDiscipline);
       const body: Record<string, unknown> = {
         display_name: displayName || null,
         birth_date: birthDate || null,
-        belt_level: beltLevel || null,
+        belt_level: beltLevel ? gradeToSave(sportProfile.slug, beltLevel) : null,
         weight_kg: weight,
         height_cm: height,
-        discipline,
+        ...(disciplineValue !== undefined ? { discipline: disciplineValue } : {}),
         goals: cleanGoals,
         license_values: cleanedLicenseValues,
       };
@@ -489,28 +494,17 @@ export default function ProfileEdit() {
               <Input className={inputCls} value={locale === "da" ? sportProfile.name : sportProfile.nameEn} disabled />
             </Field>
 
-            <Field label={t("profileDiscipline" as any)}>
-              <div className="flex gap-2">
-                {["sparring", "poomsae"].map((d) => {
-                  const active = discipline === d;
-                  return (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => setDiscipline(d)}
-                      className="capitalize px-3 py-2 rounded-md text-sm font-medium"
-                      style={
-                        active
-                          ? { backgroundColor: "var(--accent-hex)", color: "#000" }
-                          : { backgroundColor: "rgba(255,255,255,0.06)", color: "#ffffff" }
-                      }
-                    >
-                      {d}
-                    </button>
-                  );
-                })}
-              </div>
-            </Field>
+            {hasDisciplinePicker(sportProfile.slug) && (
+              <Field label={disciplineFieldLabel(sportProfile.slug, t, "profileDiscipline")}>
+                <DisciplinePicker
+                  sport={sportProfile.slug}
+                  value={discipline}
+                  onChange={setDiscipline}
+                  variant="chips"
+                  ariaLabel={disciplineFieldLabel(sportProfile.slug, t, "profileDiscipline")}
+                />
+              </Field>
+            )}
           </div>
         </div>
 

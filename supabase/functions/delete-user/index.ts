@@ -98,6 +98,11 @@ Deno.serve(async (req) => {
       adminClient.from("coach_athletes").delete().eq("coach_id", user_id),
       adminClient.from("training_plans").delete().eq("user_id", user_id),
       adminClient.from("rehab_plans").delete().eq("user_id", user_id),
+      adminClient.from("team_event_responses").delete().eq("user_id", user_id),
+      adminClient.from("team_event_records").delete().eq("user_id", user_id),
+      adminClient.from("team_events").update({ created_by: null }).eq("created_by", user_id),
+      adminClient.from("team_event_responses").update({ responded_by: null }).eq("responded_by", user_id),
+      adminClient.from("team_event_records").update({ recorded_by: null }).eq("recorded_by", user_id),
     ]);
 
 

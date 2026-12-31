@@ -3,24 +3,24 @@ import { ExerciseCard } from "./ExerciseCard";
 import { Shield, Dumbbell, Battery, User } from "lucide-react";
 import { useMySportProfile } from "@/hooks/useMySportProfile";
 import { useLanguage } from "@/i18n/LanguageContext";
+import { clubSessionHint, clubSessionName } from "@/lib/sportTerms";
 
-const TYPE_BADGES: Record<string, { label: string; className: string; icon: typeof Shield }> = {
-  tkd: { label: "Club session", className: "bg-gradient-energy", icon: Shield },
-  gym: { label: "Gym Session", className: "bg-gradient-power", icon: Dumbbell },
-  selftraining: { label: "Self-training", className: "bg-self/20 text-self", icon: User },
-  recovery: { label: "Recovery", className: "bg-speed/20 text-speed", icon: Battery },
+const TYPE_BADGES: Record<string, { labelKey: string; className: string; icon: typeof Shield }> = {
+  tkd: { labelKey: "sessionTypeTkd", className: "bg-gradient-energy", icon: Shield },
+  gym: { labelKey: "gymSession", className: "bg-gradient-power", icon: Dumbbell },
+  selftraining: { labelKey: "sessionTypeSelftraining", className: "bg-self/20 text-self", icon: User },
+  recovery: { labelKey: "sessionTypeRecovery", className: "bg-speed/20 text-speed", icon: Battery },
 };
 
 export function DayDetail({ day }: { day: TrainingDay }) {
   const badge = TYPE_BADGES[day.type];
   const Icon = badge.icon;
   const { profile: sport } = useMySportProfile();
-  const { locale } = useLanguage();
+  const { locale, t } = useLanguage();
 
   // "tkd" is the legacy key for "a session in the club's own sport".
-  const isNordic = locale === "da" || locale === "no" || locale === "sv";
-  const clubSessionLabel = isNordic ? sport.sessionLabel : sport.sessionLabelEn;
-  const label = day.type === "tkd" ? clubSessionLabel : badge.label;
+  const clubSessionLabel = clubSessionName(sport.slug, t, locale);
+  const label = day.type === "tkd" ? clubSessionLabel : t(badge.labelKey as any);
 
   return (
     <div className="rounded-xl border border-border bg-card p-6 shadow-card">
@@ -45,8 +45,8 @@ export function DayDetail({ day }: { day: TrainingDay }) {
         <div className="rounded-lg border border-border/50 bg-muted/30 p-8 text-center">
           <p className="text-muted-foreground text-sm">
             {day.type === "tkd"
-              ? `Follow your club's programming. Gym work is scheduled around your ${clubSessionLabel.toLowerCase()}s.`
-              : "Light movement, foam rolling, stretching. Listen to your body."}
+              ? clubSessionHint(sport.slug, t, locale)
+              : t("dayRestHint")}
           </p>
         </div>
       )}

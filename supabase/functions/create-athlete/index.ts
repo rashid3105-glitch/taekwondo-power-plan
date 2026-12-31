@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isBelowConsentAge, ageFromBirthDate, CONSENT_TOKEN_DAYS, POLICY_VERSION } from "../_shared/age.ts";
+import { getSportProfile, isValidDiscipline } from "../_shared/sportProfiles.ts";
 import { sendTemplateEmail } from "../_shared/transactional-email-templates/send-email.ts";
 
 const corsHeaders = {
@@ -154,7 +155,7 @@ Deno.serve(async (req) => {
     };
 
     const { data: clubDefault } = await adminClient
-      .from("clubs").select("default_weekly_schedule").eq("id", targetClubId).maybeSingle();
+      .from("clubs").select("default_weekly_schedule, sport").eq("id", targetClubId).maybeSingle();
     if (clubDefault?.default_weekly_schedule) {
       profileUpdates.weekly_schedule = clubDefault.default_weekly_schedule;
     }
@@ -163,7 +164,10 @@ Deno.serve(async (req) => {
     profileUpdates.birth_date = birth_date;
     if (belt_level && typeof belt_level === "string") profileUpdates.belt_level = belt_level;
     if (experience_years != null && typeof experience_years === "number" && experience_years >= 0 && experience_years <= 50) profileUpdates.experience_years = experience_years;
-    if (discipline && (discipline === "sparring" || discipline === "poomsae")) profileUpdates.discipline = discipline;
+    // Discipline / position must belong to the target club's sport. Anything
+    // else is ignored, so the column keeps its default ("not set" for football).
+    const clubSport = getSportProfile((clubDefault as any)?.sport);
+    if (isValidDiscipline(clubSport, discipline)) profileUpdates.discipline = discipline;
     if (minor && typeof parent_email === "string" && EMAIL_RE.test(parent_email.trim())) {
       profileUpdates.parent_email = parent_email.trim();
     }

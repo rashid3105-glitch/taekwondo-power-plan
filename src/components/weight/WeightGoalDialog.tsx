@@ -20,9 +20,11 @@ interface Props {
   onSave: (g: Omit<WeightGoal, "id">) => void;
   onDelete?: () => void;
   onRerunSetup?: () => void;
+  /** False for sports without weight loss (football): a lower target cannot be saved. */
+  allowLoss?: boolean;
 }
 
-export function WeightGoalDialog({ open, onOpenChange, goal, currentWeight, age, saving, onSave, onDelete, onRerunSetup }: Props) {
+export function WeightGoalDialog({ open, onOpenChange, goal, currentWeight, age, saving, onSave, onDelete, onRerunSetup, allowLoss = true }: Props) {
   const { t } = useLanguage();
   const [startWeight, setStartWeight] = useState("");
   const [targetWeight, setTargetWeight] = useState("");
@@ -41,6 +43,7 @@ export function WeightGoalDialog({ open, onOpenChange, goal, currentWeight, age,
   const tw = parseFloat(targetWeight);
   const valid = !isNaN(sw) && sw > 20 && !isNaN(tw) && tw > 20;
   const direction = valid ? inferDirection(sw, tw) : "maintain";
+  const lossBlocked = !allowLoss && direction === "loss";
 
   const impliedRate = valid && targetDate
     ? rateFromTargetDate({ start_weight_kg: sw, target_weight_kg: tw, start_date: todayISO(), target_date: targetDate })
@@ -63,7 +66,7 @@ export function WeightGoalDialog({ open, onOpenChange, goal, currentWeight, age,
       : t("wpSafetyWeek");
 
   const handleSave = () => {
-    if (!valid) return;
+    if (!valid || lossBlocked) return;
     onSave({
       start_weight_kg: sw,
       start_date: goal?.start_date ?? todayISO(),
@@ -137,6 +140,13 @@ export function WeightGoalDialog({ open, onOpenChange, goal, currentWeight, age,
             </p>
           )}
 
+          {lossBlocked && (
+            <p role="alert" className="text-[11px] flex items-start gap-1.5 text-destructive">
+              <AlertTriangle className="h-3.5 w-3.5 mt-px shrink-0" />
+              <span>{t("wpNoLossForSport")}</span>
+            </p>
+          )}
+
           {onRerunSetup && (
             <Button
               type="button"
@@ -157,7 +167,7 @@ export function WeightGoalDialog({ open, onOpenChange, goal, currentWeight, age,
               {t("wpDeleteGoal")}
             </Button>
           )}
-          <Button className="h-11" onClick={handleSave} disabled={!valid || saving}>
+          <Button className="h-11" onClick={handleSave} disabled={!valid || saving || lossBlocked}>
             {t("save")}
           </Button>
         </DialogFooter>

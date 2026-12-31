@@ -16,8 +16,9 @@ import { AppFooter } from "@/components/AppFooter";
 import { SeasonTimeline } from "@/components/season/SeasonTimeline";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { useActiveClub } from "@/contexts/ActiveClubContext";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
 import {
-  PHASE_META, PHASE_TYPES, generateDefaultPhases, currentPhase, uid, todayISO, addDays,
+  PHASE_META, PHASE_TYPES, generateDefaultPhases, phaseWordingFor, currentPhase, uid, todayISO, addDays,
   type SeasonPhase, type SeasonMilestone, type PhaseType,
 } from "@/lib/seasonPlan";
 
@@ -37,6 +38,7 @@ export default function SeasonPlan() {
   const { toast } = useToast();
   const { t } = useLanguage();
   const { activeClubId } = useActiveClub();
+  const { profile: sportProfile } = useMySportProfile();
   const [params] = useSearchParams();
   const athleteIdParam = params.get("athlete"); // coach-mode override
 
@@ -93,7 +95,7 @@ export default function SeasonPlan() {
     const milestones: SeasonMilestone[] = (comps || []).map((c) => ({
       id: uid(), date: c.event_date, label: c.name, priority: c.priority as any,
     }));
-    const phases = generateDefaultPhases(seasonStart, seasonEnd, aEvents);
+    const phases = generateDefaultPhases(seasonStart, seasonEnd, aEvents, phaseWordingFor(sportProfile.slug, t as (k: string) => string));
 
     const { data, error } = await supabase.from("season_plans").insert({
       user_id: ownerId, name, season_start: seasonStart, season_end: seasonEnd,

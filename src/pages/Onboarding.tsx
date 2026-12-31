@@ -16,8 +16,13 @@ import { haptics } from "@/lib/haptics";
 import { isNativeApp } from "@/lib/platform";
 import { useMySportProfile } from "@/hooks/useMySportProfile";
 import { GradePicker } from "@/components/GradePicker";
-import { gradeLabelFor } from "@/lib/sportGrade";
+import { DisciplinePicker } from "@/components/DisciplinePicker";
+import { disciplineFieldLabel, disciplineToSave, hasDisciplinePicker, isKnownDiscipline } from "@/lib/sportDiscipline";
+import { DEFAULT_SPORT, SPORT_ORDER, type SportSlug } from "@/config/sportProfiles";
+import { experienceLabel, sportName, onboardingStep1TitleKey, parseOptionalWeight } from "@/lib/sportTerms";
+import { gradeLabelFor, gradeToSave } from "@/lib/sportGrade";
 import { AssistantDisclosure } from "@/components/AssistantDisclosure";
+import { useActiveClub } from "@/contexts/ActiveClubContext";
 
 const DEFAULT_SCHEDULE: DaySchedule[] = [
   { day: "Monday", type: "tkd" },
@@ -34,7 +39,12 @@ type Role = "athlete" | "coach";
 export default function Onboarding() {
   const navigate = useNavigate();
   const { t, locale } = useLanguage();
-  const { profile: sportProfile } = useMySportProfile();
+  // The club is loaded by the session; its sport follows. Both must be known
+  // before the first step renders, or a football player would briefly see the
+  // taekwondo choices. Both loads always finish (no club or a failed lookup
+  // ends them too), so this never hangs.
+  const { loading: clubLoading, reload: reloadActiveClub } = useActiveClub();
+  const { profile: sportProfile, loading: sportLoading } = useMySportProfile();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -44,7 +54,8 @@ export default function Onboarding() {
   const [step, setStep] = useState(0);
 
   // Athlete fields
-  const [discipline, setDiscipline] = useState<"sparring" | "poomsae">("sparring");
+  const [discipline, setDiscipline] = useState<string | null>("sparring");
+  const [storedDiscipline, setStoredDiscipline] = useState<string | null>(null);
   const [belt, setBelt] = useState("white");
   const [experience, setExperience] = useState("under1");
   const [age, setAge] = useState<string>("");
@@ -55,6 +66,7 @@ export default function Onboarding() {
 
   // Coach fields
   const [clubName, setClubName] = useState("");
+  const [clubSport, setClubSport] = useState<SportSlug>(DEFAULT_SPORT);
   const [athleteCount, setAthleteCount] = useState("1to5");
   const [focus, setFocus] = useState<string[]>([]);
   const [coachSlide, setCoachSlide] = useState(0);
@@ -120,7 +132,7 @@ export default function Onboarding() {
       if (p.age != null && p.age !== "") setAge(String(p.age));
       if (p.weight_kg != null && p.weight_kg !== "") setWeight(String(p.weight_kg));
       if (p.belt_level) setBelt(p.belt_level);
-      if (p.discipline === "sparring" || p.discipline === "poomsae") setDiscipline(p.discipline);
+      if (isKnownDiscipline(p.discipline)) { setDiscipline(p.discipline); setStoredDiscipline(p.discipline); }
       if (typeof p.experience_years === "number") {
         const y = p.experience_years;
         setExperience(y < 1 ? "under1" : y < 3 ? "1to3" : y < 7 ? "3to7" : "7plus");
@@ -132,6 +144,9 @@ export default function Onboarding() {
         const profileClub = (p.coach_club_name || "").toString().trim();
         const seed = metaClub || profileClub;
         if (seed) setClubName(seed);
+        // The sport chosen at coach signup survives e-mail confirmation the same way.
+        const metaSport = (meta.coach_club_sport || "").toString();
+        if ((SPORT_ORDER as string[]).includes(metaSport)) setClubSport(metaSport as SportSlug);
       }
 
       setLoading(false);
@@ -146,7 +161,7 @@ export default function Onboarding() {
       localStorage.setItem(draftKey, JSON.stringify({
         step, role, discipline, belt, experience, age, weight,
         schedule, goals, otherGoal,
-        clubName, athleteCount, focus,
+        clubName, clubSport, athleteCount, focus,
       }));
     } catch { /* localStorage full or disabled — silent fail */ }
   };
@@ -171,7 +186,7 @@ export default function Onboarding() {
     if (!draft) return;
     if (typeof draft.step === "number") setStep(draft.step);
     if (draft.role) setRole(draft.role);
-    if (draft.discipline) setDiscipline(draft.discipline);
+    if (isKnownDiscipline(draft.discipline) || draft.discipline === null) setDiscipline(draft.discipline);
     if (draft.belt) setBelt(draft.belt);
     if (draft.experience !== undefined) setExperience(draft.experience);
     if (draft.age !== undefined) setAge(draft.age);
@@ -180,6 +195,7 @@ export default function Onboarding() {
     if (Array.isArray(draft.goals)) setGoals(draft.goals);
     if (draft.otherGoal) setOtherGoal(draft.otherGoal);
     if (draft.clubName) setClubName(draft.clubName);
+    if (SPORT_ORDER.includes(draft.clubSport)) setClubSport(draft.clubSport);
     if (draft.athleteCount) setAthleteCount(draft.athleteCount);
     if (Array.isArray(draft.focus)) setFocus(draft.focus);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -191,7 +207,14 @@ export default function Onboarding() {
     saveDraft();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, step, role, discipline, belt, experience, age, weight,
-      schedule, goals, otherGoal, clubName, athleteCount, focus]);
+      schedule, goals, otherGoal, clubName, clubSport, athleteCount, focus]);
+
+  // The taekwondo default ("white") is not a grade in other sports: move to the
+  // sport's own first grade as soon as the sport is known.
+  useEffect(() => {
+    const safe = gradeToSave(sportProfile.slug, belt);
+    if (safe !== belt) setBelt(safe);
+  }, [sportProfile.slug, belt]);
 
   const totalSteps = role === "athlete" ? 4 : 3; // welcome + steps
   const stepLabel = useMemo(
@@ -206,7 +229,7 @@ export default function Onboarding() {
   const back = () => { haptics.tap(); setStep((s) => Math.max(0, s - 1)); };
 
   const validateAthleteStep1 = () => {
-    if (!age || !weight) { toast.error(t("onbValidationMissing")); return false; }
+    if (!age || !parseOptionalWeight(sportProfile.slug, weight).ok) { toast.error(t("onbValidationMissing")); return false; }
     return true;
   };
   const validateAthleteStep2 = () => {
@@ -215,7 +238,7 @@ export default function Onboarding() {
   };
   const validateCoachStep1 = () => {
     if (!clubName.trim()) { toast.error(t("onbValidationMissing")); return false; }
-    if (!clubAction) { toast.error("Vælg en eksisterende klub eller bekræft oprettelse af ny"); return false; }
+    if (!clubAction) { toast.error(t("onbClubChooseOrConfirm")); return false; }
     return true;
   };
 
@@ -285,12 +308,15 @@ export default function Onboarding() {
       };
 
       if (role === "athlete") {
+        const disciplineValue = disciplineToSave(sportProfile.slug, discipline, storedDiscipline);
+        // Empty weight is allowed for sports without weight classes: never save 0 or NaN.
+        const weightValue = parseOptionalWeight(sportProfile.slug, weight).value;
         Object.assign(payload, {
-          discipline,
-          belt_level: belt,
+          ...(disciplineValue !== undefined ? { discipline: disciplineValue } : {}),
+          belt_level: gradeToSave(sportProfile.slug, belt),
           experience_years: expMap[experience] ?? 0,
           age: Number(age),
-          weight_kg: Number(weight),
+          ...(weightValue !== undefined ? { weight_kg: weightValue } : {}),
           weekly_schedule: schedule,
           goals: goalsList,
         });
@@ -338,10 +364,20 @@ export default function Onboarding() {
           const slug = clubName.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
           const { data: newClub, error: clubError } = await supabase
             .from("clubs" as any)
-            .insert({ name: clubName.trim(), slug, max_athletes: 5 } as any)
+            .insert({ name: clubName.trim(), slug, max_athletes: 5, sport: clubSport } as any)
             .select("id")
             .single();
-          if (clubError) throw clubError;
+          if (clubError) {
+            // Only platform administrators may create clubs. Tell the coach
+            // what to do instead of showing the generic save error.
+            const refused = (clubError as any).code === "42501" || /row-level security|permission denied/i.test((clubError as any).message || "");
+            if (refused) {
+              toast.error(t("onbClubCreateRefused"), { duration: 10000 });
+              setSaving(false);
+              return;
+            }
+            throw clubError;
+          }
           clubId = (newClub as any).id;
         }
         await supabase
@@ -356,6 +392,8 @@ export default function Onboarding() {
             role_in_club: 'coach',
             status: 'active',
           } as any, { onConflict: 'user_id,club_id' });
+        // The coach now has a club: make it the active one before leaving.
+        await reloadActiveClub();
       }
 
       clearDraft();
@@ -418,7 +456,7 @@ export default function Onboarding() {
     }
   };
 
-  if (loading) {
+  if (loading || clubLoading || sportLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -516,25 +554,20 @@ export default function Onboarding() {
               {/* ATHLETE FLOW */}
               {role === "athlete" && step === 1 && (
                 <div className="space-y-5">
-                  <h2 className="text-xl font-semibold">{t("onbAthleteStep1Title")}</h2>
+                  <h2 className="text-xl font-semibold">{t(onboardingStep1TitleKey(sportProfile.slug) as any)}</h2>
 
-                  <div className="space-y-2">
-                    <Label>{t("onbDiscipline")}</Label>
-                    <div className="grid grid-cols-2 gap-2">
-                      {(["sparring", "poomsae"] as const).map((d) => (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => setDiscipline(d)}
-                          className={`h-11 rounded-md border-2 text-sm font-medium transition ${
-                            discipline === d ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-card-foreground"
-                          }`}
-                        >
-                          {d === "sparring" ? t("onbDisciplineSparring") : t("onbDisciplinePoomsae")}
-                        </button>
-                      ))}
+                  {hasDisciplinePicker(sportProfile.slug) && (
+                    <div className="space-y-2">
+                      <Label>{disciplineFieldLabel(sportProfile.slug, t, "onbDiscipline")}</Label>
+                      <DisciplinePicker
+                        sport={sportProfile.slug}
+                        value={discipline}
+                        onChange={setDiscipline}
+                        variant="tiles"
+                        ariaLabel={disciplineFieldLabel(sportProfile.slug, t, "onbDiscipline")}
+                      />
                     </div>
-                  </div>
+                  )}
 
                   <div className="space-y-2">
                     <Label>{gradeLabelFor(sportProfile.slug, t, locale)}</Label>
@@ -547,7 +580,7 @@ export default function Onboarding() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label>{t("onbExperience")}</Label>
+                    <Label>{experienceLabel(sportProfile.slug, t, locale)}</Label>
                     <Select value={experience} onValueChange={setExperience}>
                       <SelectTrigger className="h-11 bg-card text-card-foreground"><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -565,7 +598,7 @@ export default function Onboarding() {
                       <Input id="age" type="number" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value)} className="h-11 bg-card text-card-foreground placeholder:text-muted-foreground" />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="weight">{t("onbWeightKg")}</Label>
+                      <Label htmlFor="weight">{t(sportProfile.hasWeightClasses === false ? "onbWeightKgOptional" : "onbWeightKg")}</Label>
                       <Input id="weight" type="number" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} className="h-11 bg-card text-card-foreground placeholder:text-muted-foreground" />
                     </div>
                   </div>
@@ -582,7 +615,7 @@ export default function Onboarding() {
                     <h2 className="text-xl font-semibold">{t("onbAthleteStep2Title")}</h2>
                     <p className="text-sm text-muted-foreground mt-1">{t("onbAthleteStep2Sub")}</p>
                   </div>
-                  <WeekSchedulePicker schedule={schedule} onChange={setSchedule} />
+                  <WeekSchedulePicker schedule={schedule} onChange={setSchedule} sportSlug={sportProfile.slug} />
                   <Button className="w-full h-12" onClick={() => { if (validateAthleteStep2()) next(); }}>
                     {t("onbContinue")}
                   </Button>
@@ -648,14 +681,14 @@ export default function Onboarding() {
 
                     {clubSearching && (
                       <div className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Loader2 className="h-3 w-3 animate-spin" /> Søger efter eksisterende klubber...
+                        <Loader2 className="h-3 w-3 animate-spin" /> {t("onbClubSearching")}
                       </div>
                     )}
 
                     {!clubSearching && clubSearchResults.length > 0 && !selectedExistingClub && (
                       <div className="rounded-md border border-border bg-card divide-y divide-border">
                         <div className="px-3 py-2 text-xs text-muted-foreground font-medium">
-                          Disse klubber eksisterer allerede — vil du tilknytte dig en af dem?
+                          {t("onbClubExisting")}
                         </div>
                         {clubSearchResults.map(club => (
                           <button
@@ -667,10 +700,10 @@ export default function Onboarding() {
                               setClubAction('join');
                               setClubSearchResults([]);
                             }}
-                            className="w-full px-3 py-2.5 text-left text-sm hover:bg-muted/50 transition-colors flex items-center justify-between gap-2"
+                            className="w-full px-3 py-2.5 text-start text-sm hover:bg-muted/50 transition-colors flex items-center justify-between gap-2"
                           >
                             <span>{club.name}</span>
-                            <span className="text-xs text-primary font-medium">Tilknyt mig →</span>
+                            <span className="text-xs text-primary font-medium">{t("onbClubJoinMe")}</span>
                           </button>
                         ))}
                         <button
@@ -679,9 +712,9 @@ export default function Onboarding() {
                             setClubAction('create');
                             setClubSearchResults([]);
                           }}
-                          className="w-full px-3 py-2.5 text-left text-xs text-muted-foreground hover:bg-muted/50 transition-colors"
+                          className="w-full px-3 py-2.5 text-start text-xs text-muted-foreground hover:bg-muted/50 transition-colors"
                         >
-                          Nej, opret ny klub med dette navn
+                          {t("onbClubCreateNewWithName")}
                         </button>
                       </div>
                     )}
@@ -689,7 +722,7 @@ export default function Onboarding() {
                     {clubAction === 'join' && selectedExistingClub && (
                       <div className="flex items-center gap-2 rounded-md bg-primary/10 border border-primary/20 px-3 py-2 text-sm text-primary">
                         <span>✓</span>
-                        <span>Du tilknyttes <strong>{selectedExistingClub.name}</strong></span>
+                        <span>{t("onbClubJoining")} <strong>{selectedExistingClub.name}</strong></span>
                         <button
                           type="button"
                           onClick={() => {
@@ -697,9 +730,9 @@ export default function Onboarding() {
                             setClubAction(null);
                             setClubName("");
                           }}
-                          className="ml-auto text-xs text-muted-foreground hover:text-foreground"
+                          className="ms-auto text-xs text-muted-foreground hover:text-foreground"
                         >
-                          Fortryd
+                          {t("onbClubUndo")}
                         </button>
                       </div>
                     )}
@@ -707,10 +740,24 @@ export default function Onboarding() {
                     {clubAction === 'create' && clubName.trim() && (
                       <div className="flex items-center gap-2 rounded-md bg-muted/50 border border-border px-3 py-2 text-sm text-muted-foreground">
                         <span>＋</span>
-                        <span>Ny klub oprettes: <strong className="text-foreground">{clubName.trim()}</strong> — maks 5 atleter</span>
+                        <span>{t("onbClubWillCreate")} <strong className="text-foreground">{clubName.trim()}</strong> {t("onbClubMaxAthletes")}</span>
                       </div>
                     )}
                   </div>
+
+                  {clubAction === 'create' && (
+                    <div className="space-y-2">
+                      <Label>{t("profileSport")}</Label>
+                      <Select value={clubSport} onValueChange={(v) => setClubSport(v as SportSlug)}>
+                        <SelectTrigger className="h-11 bg-card text-card-foreground" aria-label={t("profileSport")}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {SPORT_ORDER.map((slug) => (
+                            <SelectItem key={slug} value={slug}>{sportName(slug, locale, t)}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
 
                   <div className="space-y-2">
                     <Label>{t("onbAthleteCount")}</Label>

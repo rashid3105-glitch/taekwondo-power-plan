@@ -2,7 +2,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkAIEntitlement } from "../_shared/checkEntitlement.ts";
 import { sanitizePromptText, asUserDataBlock } from "../_shared/sanitizePrompt.ts";
-import { getSportProfile } from "../_shared/sportProfiles.ts";
+import { buildProgramRules } from "./programRules.ts";
+import { getActiveDiscipline, getSportProfile } from "../_shared/sportProfiles.ts";
 import { analyzeSchedule, buildScheduleConstraints, buildLoadGuardrails, reconcilePlan } from "../_shared/scheduleFit.ts";
 
 
@@ -77,10 +78,7 @@ serve(async (req) => {
     const sportName = sport.nameEn;
 
     // Discipline only applies to sports that actually split into disciplines.
-    const disciplineKey = profile.discipline || "sparring";
-    const activeDiscipline = sport.disciplines.length
-      ? (sport.disciplines.find((d) => d.key === disciplineKey) ?? sport.disciplines[0])
-      : null;
+    const activeDiscipline = getActiveDiscipline(sport, profile.discipline);
     const athleteLabel = activeDiscipline ? `${sportName} ${activeDiscipline.label}` : `${sportName}`;
 
     const skillContext = sport.skillGroups
@@ -94,23 +92,7 @@ ${activeDiscipline.focus}`
 ${sport.demands.map((d) => `- ${d}`).join("\n")}`;
 
 
-    const isFighter = activeDiscipline?.key === "sparring";
-    const isForms = activeDiscipline?.key === "poomsae";
-    const programRules = isFighter
-      ? `- Minimize risk of becoming slow or heavy
-- Focus on neural drive over hypertrophy (low reps, explosive intent)
-- Include injury prevention work (hamstrings, hip flexors, adductors)
-- Include mobility work for the sport's kicking and striking range`
-      : isForms
-      ? `- Focus on balance and stability exercises
-- Include proprioception and body control drills
-- Emphasize slow, controlled tempos for strength
-- Include extensive flexibility and mobility work
-- Build muscular endurance for sustained form performance`
-      : `- Match the physical demands listed above
-- Balance strength, power, conditioning and mobility across the week
-- Keep progression realistic for the athlete's stated level and goals
-- Include injury prevention work for the joints this sport loads most`;
+    const programRules = buildProgramRules(sport, activeDiscipline);
 
     const systemPrompt = `You are an expert strength & conditioning coach specializing in ${sportName} athletic performance. You create training programs for ${athleteLabel} athletes.
 Write ALL instructions in plain, everyday language that a teenager can understand.

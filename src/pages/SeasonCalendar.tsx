@@ -41,6 +41,8 @@ import {
   sessionLabelKey,
   sessionRowClass,
 } from "@/lib/seasonCalendar";
+import { sessionTypeLabel, sportTermKey, hasCombatTechniqueChoices } from "@/lib/sportTerms";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
 
 interface AthleteRow { user_id: string; display_name: string; }
 interface CompetitionRow { id: string; name: string; event_date: string; user_id: string; }
@@ -53,6 +55,9 @@ export default function SeasonCalendar() {
   const navigate = useNavigate();
   const { activeClubId } = useActiveClub();
   const { t } = useLanguage();
+  const { profile: sportProfile } = useMySportProfile();
+  // Football has no poomsae/kyorugi split; the stored discipline stays "both".
+  const combatChoices = hasCombatTechniqueChoices(sportProfile.slug);
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
   const [clubId, setClubId] = useState<string | null>(null);
@@ -102,7 +107,7 @@ export default function SeasonCalendar() {
   function tagLabel(value: string): string {
     if (tagCatalog.labels[value]) return tagCatalog.labels[value];
     const preset = PHASE_FOCUS_TAGS.find((m) => m.value === value);
-    return preset ? t(preset.labelKey as any) : value;
+    return preset ? t(sportTermKey(sportProfile.slug, preset.labelKey) as any) : value;
   }
 
   const [overrideForm, setOverrideForm] = useState({ date: "", session_type: "rest" as SessionType, notes: "" });
@@ -755,7 +760,7 @@ export default function SeasonCalendar() {
                     <div className="space-y-1 max-h-32 overflow-y-auto text-xs">
                       {overrides.map((o) => (
                         <div key={o.id} className="flex items-center justify-between gap-2">
-                          <span>{o.override_date} · <Badge variant="outline">{t(sessionLabelKey(o.session_type) as any)}</Badge></span>
+                          <span>{o.override_date} · <Badge variant="outline">{sessionTypeLabel(o.session_type, sportProfile.slug, t)}</Badge></span>
                           <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => deleteOverride(o.id)} aria-label={t("delete")} title={t("delete")}><Trash2 className="h-3 w-3" /></Button>
                         </div>
                       ))}
@@ -765,7 +770,7 @@ export default function SeasonCalendar() {
                       <Select value={overrideForm.session_type} onValueChange={(v) => setOverrideForm({ ...overrideForm, session_type: v as SessionType })}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          {SESSION_TYPES.map((s) => <SelectItem key={s} value={s}>{t(sessionLabelKey(s) as any)}</SelectItem>)}
+                          {SESSION_TYPES.map((s) => <SelectItem key={s} value={s}>{sessionTypeLabel(s, sportProfile.slug, t)}</SelectItem>)}
                         </SelectContent>
                       </Select>
                       <Button size="sm" className="w-full" onClick={addOverride}><Plus className="h-3 w-3 mr-1" />{t("seasonPhaseAdd")}</Button>
@@ -831,11 +836,12 @@ export default function SeasonCalendar() {
                         <SelectItem value="attack">{t("seasonCatAttack") || "Angreb"}</SelectItem>
                         <SelectItem value="defence">{t("seasonCatDefence") || "Forsvar"}</SelectItem>
                         <SelectItem value="combo">{t("seasonCatCombo") || "Kombination"}</SelectItem>
-                        <SelectItem value="poomsae">{t("seasonCatPoomsae") || "Poomsae"}</SelectItem>
+                        {combatChoices && <SelectItem value="poomsae">{t("seasonCatPoomsae") || "Poomsae"}</SelectItem>}
                         <SelectItem value="fitness">{t("seasonCatFitness") || "Kondition"}</SelectItem>
                         <SelectItem value="other">{t("seasonCatOther") || "Andet"}</SelectItem>
                       </SelectContent>
                     </Select>
+                    {combatChoices && (
                     <Select value={newTechDiscipline} onValueChange={setNewTechDiscipline}>
                       <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -844,6 +850,7 @@ export default function SeasonCalendar() {
                         <SelectItem value="poomsae">{t("seasonDisciplinePoomsae") || "Poomsae"}</SelectItem>
                       </SelectContent>
                     </Select>
+                    )}
                     <Button size="sm" className="w-full" onClick={addTechnique}>{t("seasonPhaseAdd") || "Tilføj"}</Button>
                   </div>
                 )}
@@ -956,7 +963,7 @@ export default function SeasonCalendar() {
                           {new Date(iso + "T00:00:00").getDate()}
                         </span>
                         {s && s.type !== "rest" && inSeason && (
-                          <span className="text-[9px] font-bold leading-tight mt-0.5">{t(sessionLabelKey(s.type) as any)}</span>
+                          <span className="text-[9px] font-bold leading-tight mt-0.5">{sessionTypeLabel(s.type, sportProfile.slug, t)}</span>
                         )}
                         {focusTechs.length > 0 && inSeason && (
                           <div className="flex flex-wrap gap-0.5 mt-auto pt-0.5">
@@ -1226,7 +1233,7 @@ export default function SeasonCalendar() {
               const allValues = [...PHASE_FOCUS_TAGS.map((m) => m.value), ...usedCustoms];
               return allValues.map((value) => {
                 const preset = PHASE_FOCUS_TAGS.find((m) => m.value === value);
-                const fallback = preset ? t(preset.labelKey as any) : value;
+                const fallback = preset ? t(sportTermKey(sportProfile.slug, preset.labelKey) as any) : value;
                 const current = tagCatalog.labels[value] ?? "";
                 const hidden = tagCatalog.hidden.includes(value);
                 return (

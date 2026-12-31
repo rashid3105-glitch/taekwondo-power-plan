@@ -22,7 +22,7 @@ import { Switch } from "@/components/ui/switch";
 import { isPushSupported, getCurrentSubscriptionStatus, subscribeToPush, unsubscribeFromPush } from "@/lib/pushNotifications";
 import { useSportProfile } from "@/hooks/useSportProfile";
 import { GradePickerNative } from "@/components/GradePicker";
-import { gradeLabelFor } from "@/lib/sportGrade";
+import { gradeLabelFor, gradeToSave } from "@/lib/sportGrade";
 import { cn } from "@/lib/utils";
 
 
@@ -30,6 +30,9 @@ import { cn } from "@/lib/utils";
 import { COUNTRIES } from "@/data/countries";
 import { PHONE_CODES } from "@/data/phoneCodes";
 import { startDateLabel, disciplineHintFor } from "@/lib/sportTerms";
+import { DisciplinePicker } from "@/components/DisciplinePicker";
+import { disciplineAllowsUnset, disciplineFieldLabel, disciplineToSave, hasDisciplinePicker } from "@/lib/sportDiscipline";
+import { weeklyScheduleHintFor } from "@/lib/sportTerms";
 const GOAL_OPTIONS = [
   "Faster kicks",
   "More explosive footwork",
@@ -66,7 +69,8 @@ export default function ProfileSetup() {
   const [weight, setWeight] = useState("");
   const [belt, setBelt] = useState("white");
   const [experience, setExperience] = useState("");
-  const [discipline, setDiscipline] = useState("sparring");
+  const [discipline, setDiscipline] = useState<string | null>("sparring");
+  const [storedDiscipline, setStoredDiscipline] = useState<string | null>(null);
   const [goals, setGoals] = useState<string[]>([]);
   const [schedule, setSchedule] = useState<DaySchedule[]>(DEFAULT_SCHEDULE);
   const [programWeeks, setProgramWeeks] = useState(8);
@@ -162,6 +166,7 @@ export default function ProfileSetup() {
           setBelt(profileData.belt_level || "white");
           setExperience(profileData.experience_years?.toString() || "");
           setDiscipline(profileData.discipline || "sparring");
+          setStoredDiscipline(profileData.discipline || null);
           setGoals(profileData.goals || []);
           setSchedule((profileData.weekly_schedule as DaySchedule[]) || DEFAULT_SCHEDULE);
           setProgramWeeks(profileData.program_weeks || 8);
@@ -363,17 +368,18 @@ export default function ProfileSetup() {
       // Strip cache-busting suffix before persisting
       const cleanAvatarUrl = avatarUrl ? avatarUrl.split("?")[0] : null;
 
+      const disciplineValue = disciplineToSave(sportProfile.slug, discipline, storedDiscipline);
       const payload = {
         age: derivedAge ? parseInt(derivedAge) : null,
         weight_kg: weight ? parseFloat(weight) : null,
-        belt_level: belt,
+        belt_level: gradeToSave(sportProfile.slug, belt),
         experience_years: derivedExperience ? parseInt(derivedExperience) : null,
         sessions_per_week: tkdCount,
         goals,
         weekly_schedule: schedule,
         program_weeks: programWeeks,
         current_injury: currentInjury || null,
-        discipline,
+        ...(disciplineValue !== undefined ? { discipline: disciplineValue } : {}),
         // club_id is managed via invite code flow (apply_invite_to_my_profile), not editable here
         country: country || null,
         phone: phone.trim() || null,
@@ -642,25 +648,21 @@ export default function ProfileSetup() {
               />
             </div>
 
-            <div>
-              <Label>{t("discipline")}</Label>
-              <p className="text-xs text-muted-foreground mb-2">{disciplineHintFor(sportProfile.slug, t)}</p>
-              <div className="flex gap-2">
-                {(["sparring", "poomsae"] as const).map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => setDiscipline(d)}
-                    data-active={discipline === d}
-                    className="flex-1 rounded-lg px-4 py-3 text-sm font-semibold border border-border transition-colors cursor-pointer
-                      data-[active=true]:bg-primary data-[active=true]:text-primary-foreground data-[active=true]:border-primary
-                      data-[active=false]:text-muted-foreground hover:text-foreground"
-                  >
-                    {t(d)}
-                  </button>
-                ))}
+            {hasDisciplinePicker(sportProfile.slug) && (
+              <div>
+                <Label>{disciplineFieldLabel(sportProfile.slug, t)}</Label>
+                {disciplineAllowsUnset(sportProfile.slug)
+                  ? <div className="mb-2" />
+                  : <p className="text-xs text-muted-foreground mb-2">{disciplineHintFor(sportProfile.slug, t)}</p>}
+                <DisciplinePicker
+                  sport={sportProfile.slug}
+                  value={discipline}
+                  onChange={setDiscipline}
+                  variant="segmented"
+                  ariaLabel={disciplineFieldLabel(sportProfile.slug, t)}
+                />
               </div>
-            </div>
+            )}
 
             <div>
               <Label>{t("programLength")}</Label>
@@ -683,8 +685,8 @@ export default function ProfileSetup() {
 
             <div>
               <Label>{t("weeklySchedule")}</Label>
-              <p className="text-xs text-muted-foreground mb-2">{t("weeklyScheduleHint")}</p>
-              <WeekSchedulePicker schedule={schedule} onChange={setSchedule} />
+              <p className="text-xs text-muted-foreground mb-2">{weeklyScheduleHintFor(sportProfile.slug, t)}</p>
+              <WeekSchedulePicker schedule={schedule} onChange={setSchedule} sportSlug={sportProfile.slug} />
             </div>
 
             <div>

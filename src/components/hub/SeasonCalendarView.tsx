@@ -18,6 +18,8 @@ import { getCurrentUser } from "@/lib/authSession";
 import {
   cacheSeasonFocus, readCachedSeasonFocus, type SeasonFocusSnapshot,
 } from "@/lib/seasonOfflineDB";
+import { sessionTypeLabel, sportTermKey, hasCombatTechniqueChoices } from "@/lib/sportTerms";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
 
 interface Props {
   seasonPlan: ClubSeasonPlan;
@@ -25,13 +27,13 @@ interface Props {
   template: ClubSeasonDayTemplate[];
 }
 
-const DAY_LABELS_SHORT = ["Ma", "Ti", "On", "To", "Fr", "Lø", "Sø"];
-const MONTH_NAMES = ["Januar","Februar","Marts","April","Maj","Juni","Juli","August","September","Oktober","November","December"];
+import { MONTH_KEYS, WEEKDAY_SHORT_KEYS, capitalizeFirst } from "@/lib/calendarLabels";
 
 type WeekFocus = { teamTechIds: string[]; teamNote: string; athleteTechIds: string[] };
 
 export function SeasonCalendarView({ seasonPlan, phases, template }: Props) {
   const { t } = useLanguage();
+  const { profile: sportProfile } = useMySportProfile();
   const { activeClubId } = useActiveClub();
   const today = new Date().toISOString().slice(0, 10);
 
@@ -226,7 +228,7 @@ export function SeasonCalendarView({ seasonPlan, phases, template }: Props) {
                   return (
                     <span key={tag} className="text-[10px] px-2 py-0.5 rounded-full font-semibold"
                       style={{ background: `${currentPhase.color}25`, color: currentPhase.color }}>
-                      {meta ? t(meta.labelKey as any) : tag}
+                      {meta ? t(sportTermKey(sportProfile.slug, meta.labelKey) as any) : tag}
                     </span>
                   );
                 })}
@@ -242,7 +244,7 @@ export function SeasonCalendarView({ seasonPlan, phases, template }: Props) {
           <Button variant="ghost" size="icon" className="h-8 w-8 print:hidden" onClick={prevMonth} aria-label={t("iconHintPrevious")} title={t("iconHintPrevious")}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <span className="font-semibold text-sm">{MONTH_NAMES[viewMonth]} {viewYear}</span>
+          <span className="font-semibold text-sm">{capitalizeFirst(t(MONTH_KEYS[viewMonth] as any))} {viewYear}</span>
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="icon" className="h-8 w-8 print:hidden" onClick={nextMonth} aria-label={t("next")} title={t("next")}>
               <ChevronRight className="h-4 w-4" />
@@ -262,7 +264,7 @@ export function SeasonCalendarView({ seasonPlan, phases, template }: Props) {
 
 
         <div className="grid grid-cols-7 border-b border-border">
-          {DAY_LABELS_SHORT.map(d => (
+          {WEEKDAY_SHORT_KEYS.map((k) => t(k as any)).map(d => (
             <div key={d} className="text-center py-1.5 text-[11px] font-semibold text-muted-foreground">
               {d}
             </div>
@@ -350,7 +352,7 @@ export function SeasonCalendarView({ seasonPlan, phases, template }: Props) {
                   <div className="flex flex-col gap-0.5 mt-0.5">
                     {dotTypes.map((type) => (
                       <span key={type} className="text-[9px] font-bold leading-tight truncate">
-                        {t(sessionLabelKey(type) as any)}
+                        {sessionTypeLabel(type, sportProfile.slug, t)}
                       </span>
                     ))}
                   </div>
@@ -486,7 +488,7 @@ export function SeasonCalendarView({ seasonPlan, phases, template }: Props) {
                 backgroundColor: sessionDotColor(item.type),
               }}
             />
-            <span className="text-xs text-muted-foreground">{t(sessionLabelKey(item.type) as any)}</span>
+            <span className="text-xs text-muted-foreground">{sessionTypeLabel(item.type, sportProfile.slug, t)}</span>
           </div>
         ))}
       </div>

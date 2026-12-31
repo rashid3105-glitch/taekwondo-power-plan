@@ -1,6 +1,8 @@
 // suggest-test-battery — recommend a battery of physical tests from the app catalog
 // based on the coach's focus areas + intensity. Returns a validated list of test IDs.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { resolveClubSportForCaller } from "../_shared/athleteSport.ts";
+import { buildTestBatterySystemPrompt } from "./prompts.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,6 +38,7 @@ Deno.serve(async (req) => {
       notes?: string;
       catalog?: CatalogItem[];
       count?: number;
+      club_id?: string;
     };
 
     const focuses = Array.isArray(body.focuses) ? body.focuses.slice(0, 8) : [];
@@ -47,17 +50,18 @@ Deno.serve(async (req) => {
     if (catalog.length === 0) return json({ error: "no_catalog" }, 400);
     if (focuses.length === 0) return json({ error: "no_focus" }, 400);
 
+    // The team's club decides the sport: the named club when the coach is a member of it.
+    const sportCtx = await resolveClubSportForCaller(
+      createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!),
+      userData.user.id,
+      body.club_id,
+    );
+
     const catalogText = catalog
       .map((c) => `- ${c.id} [${c.category}] ${c.name} (${c.unit})`)
       .join("\n");
 
-    const sys = `You are a sports-performance testing assistant for a taekwondo club. Pick a compact test battery for a team session.
-Rules:
-- Choose ONLY from the provided catalog IDs. Never invent a new ID.
-- Balance coverage of the requested focus areas.
-- Prefer field-friendly tests that can be run on many athletes in one session.
-- Return ONLY a JSON object, no prose: {"test_ids": ["id1","id2",...], "rationale": "one short sentence"}
-- Return between 3 and ${desired} test IDs total.`;
+    const sys = buildTestBatterySystemPrompt(sportCtx, desired);
 
     const usr = `Focus areas: ${focuses.join(", ")}
 Intensity: ${intensity}

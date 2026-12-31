@@ -10,6 +10,29 @@ import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { AssistantDisclosure } from "@/components/AssistantDisclosure";
 
+const PREP_FIELDS = [
+  ["trainingLoad", "compPrepTrainingLoad"],
+  ["sleep", "compPrepSleep"],
+  ["hydration", "compPrepHydration"],
+  ["food", "compPrepFood"],
+  ["warmUp", "compPrepWarmUp"],
+  ["recovery", "compPrepRecovery"],
+] as const;
+
+/** True for the preparation plan made for sports without weight classes. */
+export function isMatchPrepPlan(plan: any): boolean {
+  return plan?.meta?.planType === "match_prep";
+}
+
+/** The filled-in preparation lines, in display order; empty ones are left out. */
+export function matchPrepItems(plan: any): { key: string; labelKey: (typeof PREP_FIELDS)[number][1]; text: string }[] {
+  const prep = plan?.matchPrep;
+  if (!prep || typeof prep !== "object") return [];
+  return PREP_FIELDS
+    .filter(([key]) => typeof prep[key] === "string" && prep[key].trim())
+    .map(([key, labelKey]) => ({ key, labelKey, text: prep[key].trim() }));
+}
+
 interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -21,7 +44,14 @@ export function CompetitionPlanDialog({ open, onOpenChange, competitionName, pla
   const { t } = useLanguage();
   const [downloading, setDownloading] = useState(false);
   if (!plan || Object.keys(plan).length === 0) return null;
-  const { warnings = [], taperSummary, weeklyTaper = [], weightCut = [], nutritionAdjustments, peakDayProtocol, meta } = plan;
+  const { warnings = [], taperSummary, weeklyTaper = [], peakDayProtocol, meta } = plan;
+  // Sports without weight classes get a preparation plan: no weight badges,
+  // no weight-cut schedule and no calorie section, whatever the stored plan holds.
+  const isPrep = isMatchPrepPlan(plan);
+  const weightCut: any[] = isPrep ? [] : (plan.weightCut ?? []);
+  const nutritionAdjustments = isPrep ? null : plan.nutritionAdjustments;
+  const prepItems = isPrep ? matchPrepItems(plan) : [];
+  const title = isPrep ? t("compPlanTitlePrep") : t("compPlanTitle");
 
   const handleDownload = async () => {
     setDownloading(true);
@@ -56,10 +86,12 @@ export function CompetitionPlanDialog({ open, onOpenChange, competitionName, pla
       // Title
       doc.setFont("helvetica", "bold");
       doc.setFontSize(18);
-      doc.text(`${competitionName} — ${t("compPlanTitle")}`, margin, y);
+      doc.text(`${competitionName} — ${title}`, margin, y);
       y += 9;
 
-      if (meta) {
+      if (meta && isPrep) {
+        if (meta.daysToEvent != null) { body(`${meta.daysToEvent} ${t("compPlanDays")}`); y += 3; }
+      } else if (meta) {
         body(
           `${t("compPlanCurrent")} ${meta.currentKg} kg   |   ${t("compPlanTargetBadge")} ${meta.targetKg} kg   |   ` +
           `${t("compPlanCut")} ${meta.cutKg} kg   |   ${meta.daysToEvent} ${t("compPlanDays")}`,
@@ -93,6 +125,12 @@ export function CompetitionPlanDialog({ open, onOpenChange, competitionName, pla
           y += 2;
         });
         y += 2;
+      }
+
+      if (prepItems.length > 0) {
+        heading(t("compPlanPrepSection"));
+        prepItems.forEach((item) => body(`${t(item.labelKey)} ${item.text}`, 3));
+        y += 3;
       }
 
       if (weightCut.length > 0) {
@@ -132,7 +170,7 @@ export function CompetitionPlanDialog({ open, onOpenChange, competitionName, pla
         const base64 = dataUri.substring(dataUri.indexOf(",") + 1);
         const written = await Filesystem.writeFile({ path: filename, data: base64, directory: Directory.Cache });
         try {
-          await Share.share({ title: `${competitionName} — ${t("compPlanTitle")}`, url: written.uri });
+          await Share.share({ title: `${competitionName} — ${title}`, url: written.uri });
         } catch {
           // user cancelled the share sheet
         }
@@ -150,7 +188,7 @@ export function CompetitionPlanDialog({ open, onOpenChange, competitionName, pla
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 pr-10">
             <Trophy className="h-5 w-5 text-primary flex-shrink-0" />
-            <span className="min-w-0 flex-1 truncate">{competitionName} — {t("compPlanTitle")}</span>
+            <span className="min-w-0 flex-1 truncate">{competitionName} — {title}</span>
             <Button
               variant="outline"
               size="sm"
@@ -168,7 +206,12 @@ export function CompetitionPlanDialog({ open, onOpenChange, competitionName, pla
 
         <div className="space-y-4 text-sm">
           <AssistantDisclosure />
-          {meta && (
+          {meta && isPrep && meta.daysToEvent != null && (
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="secondary"><Calendar className="h-3 w-3 mr-1" />{meta.daysToEvent} {t("compPlanDays")}</Badge>
+            </div>
+          )}
+          {meta && !isPrep && (
             <div className="flex flex-wrap gap-2">
               <Badge variant="outline">{t("compPlanCurrent")} {meta.currentKg} kg</Badge>
               <Badge variant="outline">{t("compPlanTargetBadge")} {meta.targetKg} kg</Badge>
@@ -212,6 +255,17 @@ export function CompetitionPlanDialog({ open, onOpenChange, competitionName, pla
                   </CardContent></Card>
                 ))}
               </div>
+            </div>
+          )}
+
+          {prepItems.length > 0 && (
+            <div>
+              <h3 className="font-semibold mb-2 flex items-center gap-1"><Utensils className="h-4 w-4 text-primary" /> {t("compPlanPrepSection")}</h3>
+              <Card><CardContent className="pt-3 pb-3 text-xs space-y-1.5">
+                {prepItems.map((item) => (
+                  <div key={item.key}><span className="font-medium">{t(item.labelKey)}</span> <span className="text-muted-foreground">{item.text}</span></div>
+                ))}
+              </CardContent></Card>
             </div>
           )}
 

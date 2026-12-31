@@ -70,6 +70,7 @@ import { HubOtherModules } from "@/components/hub/HubOtherModules";
 import { HubReadinessBanner } from "@/components/hub/HubReadinessBanner";
 import { InviteWelcomeBanner } from "@/components/hub/InviteWelcomeBanner";
 import { AthleteDashboard } from "@/components/hub/AthleteDashboard";
+import { MyTeamEventsToday } from "@/components/teamEvents/MyTeamEventsToday";
 import { CoachDashboard } from "@/components/hub/CoachDashboard";
 
 import { useOfflineProfile } from "@/hooks/useOfflineProfile";
@@ -1005,6 +1006,9 @@ export default function Dashboard() {
             </div>
 
             {/* Athlete dashboard (coaches are redirected to /coach) */}
+            {/* Sports with team events (football): next trainings and matches, answerable here. */}
+            {!isDemo && !isCoach && <MyTeamEventsToday />}
+
             <AthleteDashboard clubSeason={clubSeason} />
 
 

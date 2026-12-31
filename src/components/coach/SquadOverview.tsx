@@ -1,3 +1,4 @@
+import { sportT } from "@/lib/sportTerms";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveClub } from "@/contexts/ActiveClubContext";
@@ -397,11 +398,11 @@ export function SquadOverview({
           )}
           {teams.length > 0 && (
             <Select value={teamFilter} onValueChange={setTeamFilter}>
-              <SelectTrigger className="h-8 w-[150px] text-xs" aria-label={t("clubTeamsTitle")}>
+              <SelectTrigger className="h-8 w-[150px] text-xs" aria-label={sportT(sportProfile.slug, t as (key: string) => string)("clubTeamsTitle")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">{t("allTeamsFilter")}</SelectItem>
+                <SelectItem value="all">{sportT(sportProfile.slug, t as (key: string) => string)("allTeamsFilter")}</SelectItem>
                 {teams.map((tm) => (
                   <SelectItem key={tm.id} value={tm.id}>{tm.name}</SelectItem>
                 ))}

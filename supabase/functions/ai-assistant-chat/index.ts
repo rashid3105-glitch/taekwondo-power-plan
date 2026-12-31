@@ -2,26 +2,15 @@
 // Uses LOVABLE_API_KEY server-side so no client secret is exposed.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { sanitizePromptText } from "../_shared/sanitizePrompt.ts";
+import { resolveAthleteSport } from "../_shared/athleteSport.ts";
+import { buildAssistantSystemPrompt } from "./prompts.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const SYSTEM_PROMPT = `You are a friendly taekwondo training assistant built into the Sportstalent.dk app.
-You ONLY answer questions about:
-1. Taekwondo training, techniques, sparring, poomsae
-2. Sports injuries — first aid, RICE method, when to see a doctor, recovery
-3. Sports taping — how to tape common injuries (ankle, knee, wrist, fingers, shoulder), kinesio tape vs rigid tape, basic technique guidance and safety notes
-4. How to use the Sportstalent app (training plans, diary, competitions, season calendar, mental assessment)
-5. General sports nutrition and recovery relevant to taekwondo athletes
 
-If asked about anything else, politely redirect: "I can only help with taekwondo training, injuries, taping and the Sportstalent app."
-
-When taping or technique demonstrations would benefit from a visual, you MAY include relevant YouTube links (prefer well-known physio/sports-medicine channels). Format as plain URLs (https://www.youtube.com/...) or YouTube search links (https://www.youtube.com/results?search_query=...). Always add a short safety note that taping does not replace medical advice for serious injuries.
-
-Keep answers short, practical and in plain everyday language — no jargon.
-Always respond in the same language the user writes in.`;
 
 interface Msg { role: "user" | "assistant"; content: string }
 
@@ -60,6 +49,13 @@ Deno.serve(async (req) => {
     }
 
     const { messages } = await req.json() as { messages: Msg[] };
+
+    // The signed-in user's own club decides which sport the assistant talks about.
+    const sportCtx = await resolveAthleteSport(
+      createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!),
+      claimsData.claims.sub as string,
+    );
+    const SYSTEM_PROMPT = buildAssistantSystemPrompt(sportCtx);
     if (!Array.isArray(messages) || messages.length === 0) {
       return new Response(JSON.stringify({ error: "invalid_messages" }), {
         status: 400,

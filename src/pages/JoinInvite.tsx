@@ -7,6 +7,7 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Users } from "lucide-react";
 import { InviteErrorState } from "@/components/InviteErrorState";
+import { useActiveClub } from "@/contexts/ActiveClubContext";
 
 
 interface InviteInfo {
@@ -22,6 +23,7 @@ export default function JoinInvite() {
   const navigate = useNavigate();
   const { t } = useLanguage();
   const { toast } = useToast();
+  const { reload: reloadActiveClub } = useActiveClub();
   const [info, setInfo] = useState<InviteInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -48,6 +50,7 @@ export default function JoinInvite() {
       if (error) throw error;
       const res = data as any;
       if (!res?.ok) throw new Error(res?.error || "Failed");
+      await reloadActiveClub();
       setSent(true);
       // Auto-approved: go straight to the dashboard
       setTimeout(() => {

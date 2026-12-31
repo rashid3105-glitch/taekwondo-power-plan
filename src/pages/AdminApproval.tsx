@@ -23,6 +23,8 @@ import { PHONE_CODES } from "@/data/phoneCodes";
 import { AnnouncementEditor } from "@/components/admin/AnnouncementEditor";
 import { SuperadminToggle } from "@/components/admin/SuperadminToggle";
 import { sessionsPerWeekLabel, startDateLabel } from "@/lib/sportTerms";
+import { DisciplinePicker } from "@/components/DisciplinePicker";
+import { disciplineFieldLabel, disciplineLabel, disciplineToSave, hasDisciplinePicker } from "@/lib/sportDiscipline";
 
 const DELETED_USER_ID = "00000000-0000-0000-0000-0000deadbeef";
 
@@ -482,10 +484,11 @@ export default function AdminApproval() {
     if (!editingUser) return;
     setSaving(true);
     try {
+      const adminDiscipline = disciplineToSave(editingUser.sport, editForm.discipline, editingUser.discipline, { includeLegacy: true });
       const updateData: any = {
         display_name: editForm.display_name,
         belt_level: editForm.belt_level,
-        discipline: editForm.discipline,
+        ...(adminDiscipline !== undefined ? { discipline: adminDiscipline } : {}),
         sessions_per_week: Number(editForm.sessions_per_week) || 3,
         age: editForm.birth_date ? calcAge(editForm.birth_date) : (editForm.age ? Number(editForm.age) : null),
         weight_kg: editForm.weight_kg ? Number(editForm.weight_kg) : null,
@@ -685,9 +688,9 @@ export default function AdminApproval() {
             <span className="text-[10px] bg-muted text-muted-foreground px-2 py-0.5 rounded-full">
               {u.sessions_per_week}x {sessionsPerWeekLabel(u.sport, t, locale)}
             </span>
-            {u.discipline && (
-              <span className="text-[10px] bg-muted text-muted-foreground px-2 py-0.5 rounded-full capitalize">
-                {u.discipline}
+            {disciplineLabel(u.sport, u.discipline, t) && (
+              <span className="text-[10px] bg-muted text-muted-foreground px-2 py-0.5 rounded-full">
+                {disciplineLabel(u.sport, u.discipline, t)}
               </span>
             )}
             {u.country && (
@@ -1301,17 +1304,18 @@ export default function AdminApproval() {
                 <Label>Sessions/week</Label>
                 <Input type="number" inputMode="numeric" value={editForm.sessions_per_week || 3} onChange={(e) => setEditForm(f => ({ ...f, sessions_per_week: e.target.value }))} />
               </div>
-              <div className="space-y-2">
-                <Label>Discipline</Label>
-                <Select value={editForm.discipline || "sparring"} onValueChange={(v) => setEditForm(f => ({ ...f, discipline: v }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {["sparring", "poomsae", "both"].map(d => (
-                      <SelectItem key={d} value={d} className="capitalize">{d}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              {hasDisciplinePicker(editingUser?.sport) && (
+                <div className="space-y-2">
+                  <Label>{disciplineFieldLabel(editingUser?.sport, t)}</Label>
+                  <DisciplinePicker
+                    sport={editingUser?.sport}
+                    value={editForm.discipline}
+                    onChange={(v) => setEditForm(f => ({ ...f, discipline: v }))}
+                    includeLegacy
+                    ariaLabel={disciplineFieldLabel(editingUser?.sport, t)}
+                  />
+                </div>
+              )}
             </div>
             <div className="space-y-2">
               <Label>Country</Label>

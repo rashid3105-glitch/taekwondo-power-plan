@@ -55,6 +55,8 @@ const OWN_DATA: Array<{ table: string; column: string }> = [
   { table: "user_roles", column: "user_id" },
   { table: "workout_log_feedback", column: "athlete_id" },
   { table: "coach_athletes", column: "athlete_id" },
+  { table: "team_event_responses", column: "user_id" },
+  { table: "team_event_records", column: "user_id" },
 ];
 
 Deno.serve(async (req) => {

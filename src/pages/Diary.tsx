@@ -33,6 +33,8 @@ import {
 } from "@/lib/diaryFilters";
 import { getCurrentUser } from "@/lib/authSession";
 import { fetchOwnHealthConsent } from "@/lib/diaryHealth";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
+import { tagLabel } from "@/lib/sportTerms";
 
 type DiaryEntry = CachedDiaryEntry;
 
@@ -74,6 +76,7 @@ export default function Diary() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { t } = useLanguage();
+  const { profile: sportProfile } = useMySportProfile();
   const { activeClubId } = useActiveClub();
 
   const { entries, loading, createEntry, updateEntry, removeEntry } = useOfflineDiary();
@@ -574,7 +577,7 @@ export default function Diary() {
                       tags.includes(tag) ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    {tag}
+                    {tagLabel(sportProfile.slug, tag, t)}
                   </button>
                 ))}
               </div>
@@ -663,7 +666,7 @@ export default function Diary() {
                         active ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"
                       }`}
                     >
-                      #{tag}
+                      #{tagLabel(sportProfile.slug, tag, t)}
                     </button>
                   );
                 })}
@@ -837,7 +840,7 @@ export default function Diary() {
                       {entry.tags && entry.tags.length > 0 && (
                         <div className="flex flex-wrap gap-1">
                           {entry.tags.map((tag) => (
-                            <Badge key={tag} variant="secondary" className="text-[10px]">{tag}</Badge>
+                            <Badge key={tag} variant="secondary" className="text-[10px]">{tagLabel(sportProfile.slug, tag, t)}</Badge>
                           ))}
                         </div>
                       )}

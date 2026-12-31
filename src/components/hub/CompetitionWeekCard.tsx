@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/i18n/LanguageContext";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
 import { Trophy, Check, Circle } from "lucide-react";
 import { getCurrentUser } from "@/lib/authSession";
 
@@ -21,6 +22,7 @@ type CheckKey = (typeof CHECKS)[number];
  */
 export function CompetitionWeekCard() {
   const { t } = useLanguage();
+  const { profile: sportProfile } = useMySportProfile();
   const navigate = useNavigate();
   const [comp, setComp] = useState<Comp | null>(null);
   const [weight, setWeight] = useState<number | null>(null);
@@ -108,7 +110,7 @@ export function CompetitionWeekCard() {
         <Line ok={licenceOk === true}>{t("compWeekLicence")}</Line>
         <Line ok={weight !== null}>
           {weight !== null
-            ? `${t("compWeekWeight")}: ${weight.toFixed(1)} kg${comp.weight_class_kg ? ` (${t("compWeekLimit")} ${comp.weight_class_kg})` : ""}`
+            ? `${t("compWeekWeight")}: ${weight.toFixed(1)} kg${sportProfile.hasWeightClasses && comp.weight_class_kg ? ` (${t("compWeekLimit")} ${comp.weight_class_kg})` : ""}`
             : t("compWeekWeightMissing")}
         </Line>
         {CHECKS.map((k) => (

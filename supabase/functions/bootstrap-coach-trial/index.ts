@@ -1,5 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendTemplateEmail } from "../_shared/transactional-email-templates/send-email.ts";
+import { getSportProfile } from "../_shared/sportProfiles.ts";
+import { resolveSignupSport } from "./signupSport.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -56,6 +58,10 @@ Deno.serve(async (req) => {
     const clubName: string = (body.club_name || "").toString().trim().slice(0, 80);
     const athleteBand: string = (body.athlete_band || "").toString().slice(0, 16);
 
+    // The sport chosen at signup: from the request, else the choice kept with
+    // the account through e-mail confirmation. Unknown values become taekwondo.
+    const clubSport = resolveSignupSport(body.sport, user.user_metadata?.coach_club_sport);
+
     const admin = createClient(supabaseUrl, serviceRoleKey);
 
     // Get current profile
@@ -96,7 +102,7 @@ Deno.serve(async (req) => {
       const slug = `${slugify(clubName)}-${Math.random().toString(36).slice(2, 6)}`;
       const { data: club, error: clubErr } = await admin
         .from("clubs")
-        .insert({ name: clubName, slug, max_athletes: 100, share_coach_notes: false })
+        .insert({ name: clubName, slug, max_athletes: 100, share_coach_notes: false, sport: clubSport })
         .select("id")
         .single();
       if (clubErr) throw clubErr;
@@ -148,9 +154,15 @@ Deno.serve(async (req) => {
       if (notificationEnabled() && leadEmail && !isTestEmail(leadEmail)) {
         const { data: leadProfile } = await admin
           .from("profiles")
-          .select("display_name, discipline")
+          .select("display_name")
           .eq("user_id", user.id)
           .maybeSingle();
+        // The club's sport, not the coach's own discipline field.
+        let sportLabel: string | null = null;
+        if (clubId) {
+          const { data: clubRow } = await admin.from("clubs").select("sport").eq("id", clubId).maybeSingle();
+          sportLabel = getSportProfile((clubRow as any)?.sport).name;
+        }
         await sendTemplateEmail("demo-signup-notification", "", {
           idempotencyKey: `demo-signup-${user.id}`,
           templateData: {
@@ -158,7 +170,7 @@ Deno.serve(async (req) => {
             userEmail: leadEmail,
             clubName: clubName || null,
             role: "Træner",
-            sport: (leadProfile as any)?.discipline || null,
+            sport: sportLabel,
             athleteBand: athleteBand || null,
             signedUpAt: new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC",
             adminUrl: `https://sportstalent.dk/admin/leads?user=${user.id}`,

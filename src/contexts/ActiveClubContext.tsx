@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 export type ClubRole = "athlete" | "coach" | "admin";
@@ -20,6 +20,8 @@ type ActiveClubContextValue = {
   setActiveClubId: (id: string) => void;
   switchingTo: SwitchingTo;
   loading: boolean;
+  /** Re-reads the signed-in user's clubs, e.g. right after an invite was applied. */
+  reload: () => Promise<void>;
 };
 
 const ActiveClubContext = createContext<ActiveClubContextValue | undefined>(undefined);
@@ -33,7 +35,14 @@ export function ActiveClubProvider({ children }: { children: ReactNode }) {
   const [switchingTo, setSwitchingTo] = useState<SwitchingTo>(null);
   const [loading, setLoading] = useState(true);
 
+  // Every load gets a number; only the newest one may write its result, so an
+  // older, slower load can never overwrite a newer one (e.g. the load started
+  // at sign-in finishing after the reload that follows an applied invite).
+  const loadSeq = useRef(0);
+
   const loadFor = useCallback(async (userId: string) => {
+    const seq = ++loadSeq.current;
+    const isLatest = () => seq === loadSeq.current;
     try {
       // Pull active memberships + club names + the user's primary club for fallback ordering.
       const [membershipsRes, profileRes, superRes] = await Promise.all([
@@ -142,10 +151,12 @@ export function ActiveClubProvider({ children }: { children: ReactNode }) {
         );
       }
 
+      if (!isLatest()) return;
       setMemberships(list);
       setActiveClubIdState(next);
       setPrimaryClubId(primaryClubId);
     } catch (err) {
+      if (!isLatest()) return;
       // Defensive: never let a failed membership fetch (e.g. preview proxy
       // dropping the request with "TypeError: Load failed") freeze the app.
       // eslint-disable-next-line no-console
@@ -153,9 +164,20 @@ export function ActiveClubProvider({ children }: { children: ReactNode }) {
       setMemberships([]);
       setActiveClubIdState(null);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   }, []);
+
+  const reload = useCallback(async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.user) return;
+      await loadFor(session.user.id);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error("[ActiveClubContext] reload failed:", err);
+    }
+  }, [loadFor]);
 
   useEffect(() => {
     let mounted = true;
@@ -181,6 +203,7 @@ export function ActiveClubProvider({ children }: { children: ReactNode }) {
         }
       } else {
         currentUserId = null;
+        loadSeq.current++; // drop any load still running for the signed-out user
         setMemberships([]);
         setActiveClubIdState(null);
         setLoading(false);
@@ -215,7 +238,7 @@ export function ActiveClubProvider({ children }: { children: ReactNode }) {
 
   return (
     <ActiveClubContext.Provider
-      value={{ memberships, activeClubId, activeMembership, primaryClubId, setActiveClubId, switchingTo, loading }}
+      value={{ memberships, activeClubId, activeMembership, primaryClubId, setActiveClubId, switchingTo, loading, reload }}
     >
       {children}
     </ActiveClubContext.Provider>
@@ -233,6 +256,7 @@ export function useActiveClub() {
       setActiveClubId: () => {},
       switchingTo: null,
       loading: false,
+      reload: async () => {},
     };
   }
   return ctx;

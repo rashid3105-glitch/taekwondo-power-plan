@@ -1,7 +1,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkAIEntitlement } from "../_shared/checkEntitlement.ts";
-import { sanitizePromptText, asUserDataBlock } from "../_shared/sanitizePrompt.ts";
+import { sanitizePromptText } from "../_shared/sanitizePrompt.ts";
+import { resolveAthleteSport, resolveAuthorizedAthleteId } from "../_shared/athleteSport.ts";
+import { buildRehabPrompts } from "./prompts.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -33,7 +35,7 @@ serve(async (req) => {
     if (body.length > 10000) {
       return new Response(JSON.stringify({ error: "Request too large" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    const { injury, profile, language } = JSON.parse(body);
+    const { injury, profile, language, athlete_id } = JSON.parse(body);
     const lang = language === "da" ? "Danish" : language === "sv" ? "Swedish" : language === "de" ? "German" : language === "ar" ? "Arabic" : language === "no" ? "Norwegian" : language === "es" ? "Spanish (Castilian)" : "English";
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
@@ -51,72 +53,14 @@ serve(async (req) => {
       });
     }
 
-    const systemPrompt = `You are a sports injury helper for taekwondo athletes. Your job is to create a simple, step-by-step recovery plan that an athlete (including teenagers) can read and follow on their own.
+    
 
-WRITING RULES — follow these strictly:
-- Write like you're talking directly to the athlete ("you", "your knee", "when you feel ready")
-- No medical jargon. Replace clinical terms with plain words:
-  • "ROM" → "how far you can move it"
-  • "eccentric loading" → "slowly lowering the weight"
-  • "proprioception" → "balance and body awareness"
-  • "tissue healing" → "healing"
-  • "inflammation" → "swelling and soreness"
-  • "acute phase" → "first days after the injury"
-  • "pain > 3/10" → "more than mild pain" or "pain above a 3 out of 10 — where 0 is no pain and 10 is the worst imaginable"
-  • "sport-specific" → "taekwondo-specific"
-  • "progression criteria" → "you're ready for the next step when..."
-- Keep sentences short. Maximum 2 sentences per instruction.
-- Safety notes should sound caring, not scary: "Take it easy if this hurts more than a little" not "Discontinue if VAS > 3"
-- Phase names should be simple: "Rest & Protect", "Start Moving Again", "Get Stronger", "Back to Training"
-- Goals should be motivating: "Get the swelling down and protect the injury" not "Reduce inflammatory response"
-
-Return a valid JSON object with this exact structure:
-{
-  "rehabPlanName": "string (simple name like 'Knee Sprain Recovery Plan')",
-  "injurySummary": "string (2-3 sentences in plain language explaining what happened and roughly how long recovery takes)",
-  "estimatedWeeks": number,
-  "importantNotes": ["string (caring, plain-language safety reminders — max 1 sentence each)"],
-  "phases": [
-    {
-      "phase": "string (simple phase name)",
-      "weeks": "string (e.g. 'Week 1–2')",
-      "goal": "string (simple motivating goal)",
-      "criteria": "string (plain language: 'You're ready for the next step when you can...')",
-      "exercises": [
-        {
-          "name": "string",
-          "category": "rehab" | "mobility" | "strength" | "plyometric",
-          "sets": number,
-          "reps": "string",
-          "tempo": "string or null",
-          "rest": "string",
-          "coachingCue": "string (what to focus on — plain, short, practical)",
-          "whyItMatters": "string (1 sentence in plain language: why this exercise helps YOU recover)",
-          "progressionTip": "string (simple: 'When this feels easy, try...')",
-          "painGuideline": "string (caring tone: 'Stop if it hurts more than a little' or 'A mild ache is okay — sharp pain means stop')"
-        }
-      ]
-    }
-  ]
-}
-
-IMPORTANT: Return ONLY the JSON object, no markdown, no code fences.
-IMPORTANT: ALL text content MUST be written in ${lang}.`;
-
-    const discipline = profile?.discipline || 'sparring';
-    const isSparring = discipline === 'sparring';
+    // A coach may name the athlete; the sport always comes from that athlete's club.
+    const rehabAdmin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const sportCtx = await resolveAthleteSport(rehabAdmin, await resolveAuthorizedAthleteId(rehabAdmin, userId, athlete_id));
 
     const safeInjury = sanitizePromptText(injury, 800);
-    const userPrompt = `Create a rehabilitation plan for a taekwondo ${isSparring ? 'SPARRING' : 'POOMSAE'} athlete with the following injury:
-
-${asUserDataBlock("ATHLETE-REPORTED INJURY", safeInjury, 800)}
-${profile?.age ? `Age: ${Number(profile.age) || ''}` : ''}
-${profile?.belt_level ? `Belt level: ${sanitizePromptText(profile.belt_level, 30)}` : ''}
-${profile?.experience_years ? `Years of experience: ${Number(profile.experience_years) || ''}` : ''}
-
-${isSparring
-  ? `Focus on muscle/tendon tear rehabilitation with progressive return-to-sport protocols specific to taekwondo sparring demands (kicking, footwork, explosive movements, impact absorption).`
-  : `Focus on muscle/tendon tear rehabilitation with progressive return-to-sport protocols specific to taekwondo poomsae demands (balance, controlled stances, smooth transitions, flexibility, sustained form sequences).`}`;
+    const { systemPrompt, userPrompt } = buildRehabPrompts(sportCtx, { lang, profile, safeInjury });
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",

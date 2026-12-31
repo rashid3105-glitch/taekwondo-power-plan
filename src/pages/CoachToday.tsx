@@ -12,6 +12,8 @@ import { SessionAttendance } from "@/components/coach/SessionAttendance";
 import { AttendanceStatsDialog } from "@/components/coach/AttendanceStatsDialog";
 import { CoachTriage } from "@/components/coach/CoachTriage";
 import { CoachEveningFeed } from "@/components/coach/CoachEveningFeed";
+import { TeamEventsToday } from "@/components/teamEvents/TeamEventsToday";
+import { useTeamEventsGate } from "@/hooks/useTeamEventsGate";
 
 interface MiniAthlete {
   user_id: string;
@@ -28,6 +30,8 @@ export default function CoachToday() {
   const [athletes, setAthletes] = useState<MiniAthlete[]>([]);
   const [loading, setLoading] = useState(true);
   const [statsOpen, setStatsOpen] = useState(false);
+  // Sports with team events register attendance on the event, not per day.
+  const teamEvents = useTeamEventsGate();
 
   useEffect(() => {
     (async () => {
@@ -106,7 +110,9 @@ export default function CoachToday() {
 
         <CoachTriage athletes={athletes} />
 
-        {coachUserId && (
+        {teamEvents.enabled && activeClubId && <TeamEventsToday clubId={activeClubId} />}
+
+        {coachUserId && teamEvents.ready && !teamEvents.enabled && (
           <SessionAttendance coachId={coachUserId} athletes={athletes} activeClubId={activeClubId} onOpenStats={() => setStatsOpen(true)} />
         )}
 
@@ -114,7 +120,7 @@ export default function CoachToday() {
           <CoachEveningFeed coachId={coachUserId} athletes={athletes} activeClubId={activeClubId} />
         )}
       </main>
-      {coachUserId && (
+      {coachUserId && teamEvents.ready && !teamEvents.enabled && (
         <AttendanceStatsDialog
           open={statsOpen}
           onOpenChange={setStatsOpen}

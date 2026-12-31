@@ -1,3 +1,4 @@
+import { sportT } from "@/lib/sportTerms";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -424,7 +425,7 @@ export function GlobalAppMenu() {
                 className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
               >
                 <Users className="h-4 w-4 shrink-0 text-tab-progress" />
-                <span>{t("clubTeamsTitle") || "Grupper"}</span>
+                <span>{sportT(sportProfile.slug, t as (key: string) => string)("clubTeamsTitle") || "Grupper"}</span>
               </button>
             )}
 

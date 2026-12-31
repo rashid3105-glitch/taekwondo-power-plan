@@ -14,10 +14,11 @@ import { WeightOnboarding } from "./onboarding/WeightOnboarding";
 import { DailyOverview } from "./today/DailyOverview";
 import { NutritionPlan } from "@/components/NutritionPlan";
 import { useIsMinor } from "@/hooks/useIsMinor";
+import { useSportProfile } from "@/hooks/useSportProfile";
 import { isHealthConsentError, useHealthConsent } from "@/lib/healthConsent";
 import { HealthConsentNotice } from "@/components/HealthConsentNotice";
 import {
-  dailyCalorieDelta,
+  dailyCalorieDelta, goalForSport, sportAllowsWeightLoss,
   estimateMaintenanceCalories, milestones, movingAverage, todayISO,
   type WeightGoal, type WeightPoint,
 } from "@/lib/weightPlanner";
@@ -38,7 +39,12 @@ export function WeightModule({ userId, profile, readOnly = false, canEditGoal = 
   const [resolvedId, setResolvedId] = useState<string | null>(userId ?? null);
   const [loading, setLoading] = useState(true);
   const [logs, setLogs] = useState<WeightPoint[]>([]);
-  const [goal, setGoal] = useState<(WeightGoal & { id: string }) | null>(null);
+  const [storedGoal, setGoal] = useState<(WeightGoal & { id: string }) | null>(null);
+  // The athlete's own club decides the sport (a coach may be viewing from another club).
+  const { profile: sportProfile } = useSportProfile(profile?.club_id ?? activeClubId);
+  const allowLoss = sportAllowsWeightLoss(sportProfile.slug);
+  // Football: a stored weight-loss goal counts as maintenance everywhere below.
+  const goal = useMemo(() => goalForSport(storedGoal, sportProfile.slug), [storedGoal, sportProfile.slug]);
   const [competition, setCompetition] = useState<any>(null);
   const [weighIn, setWeighIn] = useState("");
   const [saving, setSaving] = useState(false);
@@ -207,6 +213,7 @@ export function WeightModule({ userId, profile, readOnly = false, canEditGoal = 
           saving={saving}
           onCancel={rerunOnboarding ? () => setRerunOnboarding(false) : undefined}
           onComplete={saveGoal}
+          allowLoss={allowLoss}
         />
       </div>
     );
@@ -298,6 +305,7 @@ export function WeightModule({ userId, profile, readOnly = false, canEditGoal = 
         onSave={saveGoal}
         onDelete={goal ? deleteGoal : undefined}
         onRerunSetup={canEditGoal && !readOnly ? () => setRerunOnboarding(true) : undefined}
+        allowLoss={allowLoss}
       />
     </div>
   );

@@ -1,7 +1,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { checkAIEntitlement } from "../_shared/checkEntitlement.ts";
-import { sanitizePromptText, asUserDataBlock } from "../_shared/sanitizePrompt.ts";
+import { sanitizePromptText } from "../_shared/sanitizePrompt.ts";
+import { resolveAthleteSport } from "../_shared/athleteSport.ts";
+import { buildMentalPrompts } from "./prompts.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -54,64 +56,10 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
-    const discipline = profile?.discipline || 'sparring';
-    const isSparring = discipline === 'sparring';
+    // Sport and discipline/position come from the athlete's club, never from the request.
+    const sportCtx = await resolveAthleteSport(createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!), userId);
 
-    const systemPrompt = `You are a sports psychologist specializing in combat sports and taekwondo. You provide personalized mental performance advice based on assessment results.
-
-The athlete is a ${isSparring ? 'SPARRING (fighter)' : 'POOMSAE (forms)'} specialist. Tailor all advice accordingly:
-${isSparring
-  ? `- Focus on combat mindset: managing aggression, reading opponents, handling pain/impact
-- Pre-fight mental preparation and adrenaline management
-- Dealing with direct confrontation and physical contact
-- Split-second decision making under pressure`
-  : `- Focus on performance mindset: precision under scrutiny, perfectionism management
-- Pre-performance visualization of form sequences
-- Managing pressure of being judged/scored
-- Flow state and movement meditation
-- Consistency and repetition mindset`}
-
-Your advice should be:
-- Practical and actionable (specific techniques they can use today)
-- Sport-specific to taekwondo ${isSparring ? 'sparring' : 'poomsae'}
-- Empathetic and encouraging
-- Evidence-based (CBT, mindfulness, visualization, etc.)
-
-Categories assessed (six dimensions, four questions each):
-- Focus & Concentration (focusConcentration): staying present in training and competition, including when training alone
-- Competition Anxiety (competitionAnxiety): managing pre-${isSparring ? 'fight' : 'performance'} nerves and pre-competition worry
-- Motivation (motivation): maintaining drive and commitment over time
-- Confidence (confidence): self-belief and positive self-talk, also when observed by others
-- Mental Resilience (mentalResilience): bouncing back after ${isSparring ? 'losing a fight' : 'a poor score'}, grit and pushing through adversity
-- Mental Flexibility (mentalFlexibility): adapting when the plan fails, the drill changes, the opponent is unexpected, or competition day goes off-script
-
-Score range per category: 1-5 (1=needs work, 5=excellent). Each category has 4 questions averaged. Total composite is out of 30.
-
-
-Write ALL content in ${lang}.
-
-Adapt your language to the athlete's age:
-- Age under 16: Write like you're talking to a young person. Short sentences. Simple words. Use "you" warmly. No clinical terms. Examples: say "staying calm" not "emotional regulation", say "when you mess up" not "performance errors", say "stay focused" not "maintain attentional control".
-- Age 16 and above: Friendly but more mature tone. Still avoid jargon. Practical, direct, motivating.
-If no age is provided, default to the age 16+ style.
-
-Return a JSON object:
-{
-  "summary": "2-3 sentence overview of their mental state",
-  "strengths": ["list of 2-3 mental strengths based on high scores"],
-  "improvementAreas": [
-    {
-      "area": "category name",
-      "score": number,
-      "techniques": ["3-4 specific techniques/exercises to improve"],
-      "dailyHabit": "one simple daily habit to build this skill"
-    }
-  ],
-  "preCompetitionRoutine": "A step-by-step 10-minute pre-${isSparring ? 'fight' : 'performance'} mental routine personalized to their needs",
-  "affirmations": ["3 personalized affirmations based on their weak areas"]
-}
-
-Return ONLY valid JSON, no markdown fences.`;
+    
 
     // Build a safe textual rendering of the answers map rather than dumping JSON.
     const safeAnswersText = answers && typeof answers === "object" && !Array.isArray(answers)
@@ -121,20 +69,7 @@ Return ONLY valid JSON, no markdown fences.`;
           .join("\n")
       : "(no detailed answers)";
 
-    const userPrompt = `Assessment results for a taekwondo ${isSparring ? 'sparring' : 'poomsae'} athlete:
-- Discipline: ${isSparring ? 'Sparring (Fighter)' : 'Poomsae (Forms)'}
-- Belt level: ${sanitizePromptText(profile?.belt_level, 30) || "not specified"}
-- Experience: ${Number(profile?.experience_years) || "not specified"} years
-- Age: ${Number(profile?.age) || "not specified"}
-
-Category scores (1-5 scale):
-${Object.entries(scores).map(([k, v]) => `- ${sanitizePromptText(k, 60)}: ${Number(v) || 0}/5`).join("\n")}
-
-Total score: ${Number(totalScore) || 0}/30
-
-${asUserDataBlock("DETAILED ATHLETE ANSWERS", safeAnswersText, 6000)}
-
-Provide personalized mental performance advice focusing on their weakest areas, tailored to ${isSparring ? 'sparring competition' : 'poomsae performance'}.`;
+    const { systemPrompt, userPrompt } = buildMentalPrompts(sportCtx, { lang, profile, scores, totalScore, safeAnswersText });
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",

@@ -5,6 +5,7 @@ import { FileText, Loader2 } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { useMySportProfile } from "@/hooks/useMySportProfile";
 import { formatGrade } from "@/lib/sportGrade";
+import { clubSessionLabel } from "@/lib/sportTerms";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { attachDiaryHealth } from "@/lib/diaryHealth";
@@ -109,6 +110,7 @@ export function WeeklySquadExport({ athletes, variant = "icon" }: Props) {
             try {
               const { data, error } = await supabase.functions.invoke("generate-weekly-athlete-summary", {
                 body: {
+                  athlete_id: athlete.user_id,
                   athlete: {
                     display_name: athlete.display_name,
                     belt_level: athlete.belt_level,
@@ -191,9 +193,9 @@ export function WeeklySquadExport({ athletes, variant = "icon" }: Props) {
           );
           const type = item?.type || (Array.isArray(item?.sessions) ? item.sessions[0]?.type : undefined) || "—";
           const label =
-            type === "tkd" ? "TKD" :
+            type === "tkd" ? clubSessionLabel(sportProfile.slug, t) :
             type === "gym" ? (t("gym") || "Gym") :
-            type === "selftraining" ? "Self" :
+            type === "selftraining" ? t("scheduleSelfShort") :
             type === "rest" || type === "recovery" ? (t("rest") || "Rest") : "—";
           return `${d.slice(0, 3)}: ${label}`;
         }).join("  ");

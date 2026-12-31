@@ -13,6 +13,8 @@ import {
   SESSION_TYPES, sessionLabelKey,
 } from "@/lib/seasonCalendar";
 import { cn } from "@/lib/utils";
+import { sessionTypeLabel, sportTermKey, hasCombatTechniqueChoices } from "@/lib/sportTerms";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
 
 const DAY_LABELS = ["Ma", "Ti", "On", "To", "Fr", "Lø", "Sø"];
 
@@ -46,6 +48,7 @@ interface Props {
 
 export function WeekTemplateEditor({ seasonPlanId, clubId, onTemplateChange }: Props) {
   const { t } = useLanguage();
+  const { profile: sportProfile } = useMySportProfile();
   const [rows, setRows] = useState<ClubSeasonDayTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -203,7 +206,7 @@ export function WeekTemplateEditor({ seasonPlanId, clubId, onTemplateChange }: P
                       )}
                     >
                       <Icon className="h-3 w-3" />
-                      {t(sessionLabelKey(st) as any)}
+                      {sessionTypeLabel(st, sportProfile.slug, t)}
                     </button>
                   );
                 })}

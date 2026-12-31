@@ -24,6 +24,8 @@ import { isNativeApp } from "@/lib/platform";
 import { registerPushToken } from "@/lib/nativePush";
 import MfaSetupDialog from "@/components/MfaSetupDialog";
 import { sportName } from "@/lib/sportTerms";
+import { DisciplinePicker } from "@/components/DisciplinePicker";
+import { disciplineFieldLabel, hasDisciplinePicker } from "@/lib/sportDiscipline";
 
 interface LicenseField {
   id: string;
@@ -369,6 +371,7 @@ export default function Profile() {
 
   const age = calcAge(data?.birth_date ?? null);
   const discipline = data?.discipline || "sparring";
+  const showDiscipline = hasDisciplinePicker(sportProfile.slug);
   const goals = data?.goals || [];
 
   const cardCls = "rounded-xl bg-white/[0.03] border border-white/10 p-5 sm:p-6";
@@ -473,28 +476,15 @@ export default function Profile() {
           <h2 className={sectionTitleCls}>{t("profileSportDiscipline" as any)}</h2>
           <Row label={t("profileSport" as any)} value={sportName(sportProfile.slug, locale)} />
           <Separator className="bg-white/10" />
-          <div className="py-3">
-            <p className="text-xs text-white mb-2">{t("profileDiscipline" as any)}</p>
-            <div className="flex gap-2">
-              {["sparring", "poomsae"].map((d) => {
-                const active = discipline === d;
-                return (
-                  <span
-                    key={d}
-                    className="capitalize px-3 py-1 rounded-md text-xs font-medium"
-                    style={
-                      active
-                        ? { backgroundColor: "var(--accent-hex)", color: "#000" }
-                        : { backgroundColor: "rgba(255,255,255,0.06)", color: "#ffffff" }
-                    }
-                  >
-                    {d}
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-          <Separator className="bg-white/10" />
+          {showDiscipline && (
+            <>
+              <div className="py-3">
+                <p className="text-xs text-white mb-2">{disciplineFieldLabel(sportProfile.slug, t, "profileDiscipline")}</p>
+                <DisciplinePicker sport={sportProfile.slug} value={discipline} variant="chips" readOnly />
+              </div>
+              <Separator className="bg-white/10" />
+            </>
+          )}
           <div className="flex items-center justify-between py-3">
             <p className="text-sm text-white">{t("profileRole" as any)}</p>
             <span

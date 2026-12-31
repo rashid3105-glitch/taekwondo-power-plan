@@ -16,6 +16,9 @@ import { usePostTrainingLog } from "@/hooks/usePostTrainingLog";
 import { useCoachLogCount } from "@/hooks/useCoachLogCount";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useTeamEventsGate } from "@/hooks/useTeamEventsGate";
+import { useTeamEventsT } from "@/i18n/teamEvents";
+
 import { useTaekwondoRulesAccess } from "@/hooks/useTaekwondoRulesAccess";
 import { isRulesSeen } from "@/lib/taekwondoRulesAccess";
 
@@ -36,6 +39,9 @@ const HIDDEN_PREFIXES = [
 
 const EXACT_HIDDEN = new Set(["/"]);
 
+/** Release whose new items carry a red dot in the menu: football support. */
+const RELEASE_DOT = "football_2026_12";
+
 export function AppBottomNav() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -48,9 +54,23 @@ export function AppBottomNav() {
   const coachModeActive = (isCoachMode || isCoachRoute) && hasCoachRole;
   const { count: logCount } = useCoachLogCount(labEnabled && coachModeActive);
   const [meOpen, setMeOpen] = useState(false);
+  // Sports with team events (football): the calendar of trainings and matches is the coach's third tab.
+  const { enabled: teamEventsOn } = useTeamEventsGate();
+  const { tt } = useTeamEventsT();
+  // Red "new" dots for the latest release, remembered per device like the
+  // dashboard header dots (same storage key).
+  const [seenDots, setSeenDots] = useState<Set<string>>(() => {
+    try { return new Set(JSON.parse(localStorage.getItem("navDots_seen") || "[]")); } catch { return new Set(); }
+  });
+  const markDotSeen = (dot: string) => setSeenDots((prev) => {
+    if (prev.has(dot)) return prev;
+    const next = new Set(prev).add(dot);
+    try { localStorage.setItem("navDots_seen", JSON.stringify([...next])); } catch { /* ignore */ }
+    return next;
+  });
+
   const { isModuleEnabled, loading: modulesLoading } = useAthleteModuleAccess();
-  // Red "new" dot for the competition rules in the library — taekwondo clubs only,
-  // until the rules page has been opened once on this device.
+
   const rulesDot = useTaekwondoRulesAccess() === "allowed" && !isRulesSeen();
 
   const path = location.pathname;
@@ -97,7 +117,6 @@ export function AppBottomNav() {
     iconClassName: "text-muted-foreground",
     active: meOpen,
     badge: coachMode && labEnabled ? logCount : 0,
-    dot: rulesDot,
     onClick: () => setMeOpen(true),
   };
 
@@ -105,7 +124,9 @@ export function AppBottomNav() {
     ? [
         { key: "coach-today", label: t("today") || "I dag", icon: Home, iconClassName: "text-primary", active: path.startsWith("/coach/today"), badge: 0, onClick: () => navigate("/coach/today") },
         { key: "coach-team", label: t("navSquad"), icon: Users, iconClassName: "text-tab-plan", active: path === "/coach" || path.startsWith("/coach/athlete"), badge: 0, onClick: () => navigate("/coach") },
-        { key: "coach-season", label: t("navSeason"), icon: Trophy, iconClassName: "text-primary", active: path.startsWith("/coach/season-calendar") || path.startsWith("/coach/competitions"), badge: 0, onClick: () => navigate("/coach/season-calendar") },
+        teamEventsOn
+          ? { key: "coach-team-calendar", label: tt("navCalendar"), icon: CalendarRange, iconClassName: "text-primary", active: path.startsWith("/coach/team-"), badge: 0, onClick: () => navigate("/coach/team-calendar") }
+          : { key: "coach-season", label: t("navSeason"), icon: Trophy, iconClassName: "text-primary", active: path.startsWith("/coach/season-calendar") || path.startsWith("/coach/competitions"), badge: 0, onClick: () => navigate("/coach/season-calendar") },
         chatItem,
         moreItem,
       ]
@@ -117,18 +138,23 @@ export function AppBottomNav() {
         moreItem,
       ];
 
-  type MoreLink = { key: string; label: string; icon: typeof Home; to: string; badge?: number; dot?: boolean };
+  type MoreLink = { key: string; label: string; icon: typeof Home; to: string; badge?: number; dotKey?: string; dot?: boolean };
   const accountLinks: MoreLink[] = [
-    { key: "profile", label: t("profile") || "Profil", icon: UserIcon, to: "/profile" },
+    { key: "profile", label: t("profile") || "Profil", icon: UserIcon, to: "/profile", dotKey: `${RELEASE_DOT}_profile` },
     ...(hasCoachRole
       ? [{ key: "switch", label: coachMode ? t("navAthleteView") : (t("coachNav") || "Træner"), icon: Repeat, to: coachMode ? "/dashboard?tab=hub" : "/coach/today" }]
       : []),
-    { key: "help", label: t("helpTitle") || "Hjælp", icon: HelpCircle, to: "/help" },
+    { key: "help", label: t("helpTitle") || "Hjælp", icon: HelpCircle, to: "/help", dotKey: teamEventsOn ? `${RELEASE_DOT}_step9_help` : `${RELEASE_DOT}_help` },
   ];
+  const hasUnseenDot = accountLinks.some((l) => l.dotKey && !seenDots.has(l.dotKey));
   const on = (m: string) => modulesLoading || isModuleEnabled(m);
   const moreSections: { title: string; links: MoreLink[] }[] = coachMode
     ? [
         { title: t("navCoachTools"), links: [
+          ...(teamEventsOn ? [
+            { key: "season", label: tt("seasonPlan"), icon: CalendarRange, to: "/coach/season-calendar" },
+            { key: "team-load", label: tt("loadTitle"), icon: BarChart3, to: "/coach/team-load" },
+          ] : []),
           { key: "comp", label: t("competitionsTitle") || "Stævner", icon: Trophy, to: "/coach/competitions" },
           ...(labEnabled ? [{ key: "logs", label: t("labLogsNav"), icon: ClipboardList, to: "/coach/logs", badge: logCount }] : []),
           { key: "tests", label: t("navTestSessions"), icon: Timer, to: "/coach/testing/sessions" },
@@ -158,6 +184,8 @@ export function AppBottomNav() {
   return (
     <>
       <nav
+        // Physical edges stay pinned in RTL; the global RTL rules swap both left-0 and right-0 to auto.
+        style={teamEventsOn ? { left: 0, right: 0 } : undefined}
         className={cn(
           "fixed bottom-0 left-0 right-0 z-20 border-t border-border bg-card/95 backdrop-blur-sm pb-safe",
           // On the dashboard the desktop layout has its own top tab bar
@@ -165,7 +193,7 @@ export function AppBottomNav() {
         )}
       >
         <div className="flex items-stretch justify-around px-1 pt-1.5">
-          {items.map(({ key, label, icon: Icon, active, onClick, iconClassName, badge, ...rest }) => (
+          {items.map(({ key, label, icon: Icon, active, onClick, iconClassName, badge }) => (
             <button
               key={key}
               onClick={() => {
@@ -181,13 +209,13 @@ export function AppBottomNav() {
             >
               <span className="relative">
                 <Icon className={cn("h-5 w-5", iconClassName)} />
+                {key === "more" && (hasUnseenDot || rulesDot) && !(badge > 0) && (
+                  <span aria-hidden="true" className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-destructive" />
+                )}
                 {badge > 0 && (
                   <span className="absolute -right-2 -top-1.5 min-w-[16px] h-4 px-1 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
                     {badge > 9 ? "9+" : badge}
                   </span>
-                )}
-                {!(badge > 0) && "dot" in rest && rest.dot && (
-                  <span aria-hidden className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-destructive" />
                 )}
               </span>
               <span className="text-[9px] font-semibold uppercase tracking-wide leading-tight truncate max-w-full">{label}</span>
@@ -206,21 +234,21 @@ export function AppBottomNav() {
               <section key={sec.title}>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2">{sec.title}</p>
                 <div className="grid grid-cols-3 gap-2">
-                  {sec.links.map(({ key, label, icon: Icon, to, badge, dot }) => (
+                  {sec.links.map(({ key, label, icon: Icon, to, badge, dotKey, dot }) => (
                     <button
                       key={key}
                       type="button"
-                      onClick={() => { setMeOpen(false); navigate(to); }}
+                      onClick={() => { if (dotKey) markDotSeen(dotKey); setMeOpen(false); navigate(to); }}
                       className="relative rounded-xl border border-border bg-background p-3 flex flex-col items-center justify-center gap-1.5 text-center hover:bg-muted transition-colors"
                       style={{ minHeight: 72 }}
                     >
                       <Icon className="h-5 w-5 text-primary" />
                       <span className="text-[11px] font-semibold text-foreground leading-tight">{label}</span>
+                      {(dot || (dotKey && !seenDots.has(dotKey))) && !(badge && badge > 0) && (
+                        <span aria-hidden="true" className="absolute right-2 top-2 h-2 w-2 rounded-full bg-destructive" />
+                      )}
                       {!!badge && badge > 0 && (
                         <span className="absolute right-1.5 top-1.5 min-w-[16px] h-4 px-1 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">{badge > 9 ? "9+" : badge}</span>
-                      )}
-                      {dot && !badge && (
-                        <span aria-hidden className="absolute right-2 top-2 h-2 w-2 rounded-full bg-destructive" />
                       )}
                     </button>
                   ))}

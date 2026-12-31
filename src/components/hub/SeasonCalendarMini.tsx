@@ -17,6 +17,8 @@ import {
   sessionRowClass,
 } from "@/lib/seasonCalendar";
 import { cn } from "@/lib/utils";
+import { sessionTypeLabel, sportTermKey, hasCombatTechniqueChoices } from "@/lib/sportTerms";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
 
 interface Props {
   seasonPlan: ClubSeasonPlan;
@@ -39,6 +41,7 @@ export function SeasonCalendarMini({
   fullLink = "/coach/season-calendar",
 }: Props) {
   const { t } = useLanguage();
+  const { profile: sportProfile } = useMySportProfile();
   const compSet = useMemo(() => new Set(competitionDates), [competitionDates]);
 
   // Anchor to Monday of the current week (or season start if before)
@@ -99,7 +102,7 @@ export function SeasonCalendarMini({
                   >
                     <div className="text-[9px] text-muted-foreground">{DAY_LABELS[i]}</div>
                     <div className="text-[10px] font-bold uppercase">
-                      {s ? t(sessionLabelKey(s.type) as any) : "—"}
+                      {s ? sessionTypeLabel(s.type, sportProfile.slug, t) : "—"}
                     </div>
                   </div>
                 );

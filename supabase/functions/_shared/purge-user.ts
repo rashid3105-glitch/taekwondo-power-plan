@@ -232,6 +232,8 @@ export async function purgeClubMembershipData(
     { table: "competition_reflection_requests", column: "athlete_id" },
     { table: "event_reminders", column: "athlete_id" },
     { table: "session_attendance", column: "athlete_id" },
+    { table: "team_event_responses", column: "user_id" },
+    { table: "team_event_records", column: "user_id" },
     { table: "athlete_modules", column: "athlete_id" },
     { table: "athlete_module_overrides", column: "user_id" },
     { table: "athlete_week_technique_focus", column: "athlete_id" },

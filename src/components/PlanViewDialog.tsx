@@ -12,10 +12,11 @@ import { normalizeDaySessions, type PlanSession } from "@/lib/planSessionUtils";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { localizeExerciseName } from "@/lib/planTranslation";
 
-const TYPE_BADGES: Record<string, { label: string; className: string; icon: typeof Shield }> = {
-  tkd: { label: "Technique", className: "bg-gradient-energy", icon: Shield },
-  gym: { label: "Gym Session", className: "bg-gradient-power", icon: Dumbbell },
-  recovery: { label: "Recovery", className: "bg-speed/20 text-speed", icon: Battery },
+// `label` is the English text of the PDF export; the screen uses `labelKey`.
+const TYPE_BADGES: Record<string, { label: string; labelKey: string; className: string; icon: typeof Shield }> = {
+  tkd: { label: "Technique", labelKey: "planBadgeTechnique", className: "bg-gradient-energy", icon: Shield },
+  gym: { label: "Gym Session", labelKey: "gymSession", className: "bg-gradient-power", icon: Dumbbell },
+  recovery: { label: "Recovery", labelKey: "sessionTypeRecovery", className: "bg-speed/20 text-speed", icon: Battery },
 };
 
 
@@ -160,7 +161,7 @@ function TrainingPlanContent({ plan }: { plan: NonNullable<PlanViewDialogProps["
   const [exporting, setExporting] = useState(false);
   const [expandedDays, setExpandedDays] = useState<Set<number>>(new Set());
   const { toast } = useToast();
-  const { locale } = useLanguage();
+  const { locale, t } = useLanguage();
 
   const schedule = plan.plan_data?.weeklySchedule || [];
   const periodization = plan.plan_data?.periodization || [];
@@ -246,7 +247,7 @@ function TrainingPlanContent({ plan }: { plan: NonNullable<PlanViewDialogProps["
                           <div className="flex items-center gap-2 mt-1">
                             <SessIcon className="h-3.5 w-3.5 text-muted-foreground" />
                             <span className="text-xs font-bold text-foreground">{session.label}</span>
-                            <span className="text-[10px] text-muted-foreground uppercase">{sessConfig.label}</span>
+                            <span className="text-[10px] text-muted-foreground uppercase">{t(sessConfig.labelKey as any)}</span>
                           </div>
                         )}
                         {session.focus && (

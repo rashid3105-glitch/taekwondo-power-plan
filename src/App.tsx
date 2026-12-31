@@ -61,6 +61,12 @@ import CoachDashboard from "./pages/CoachDashboard";
 import CoachConsents from "./pages/CoachConsents";
 import CoachToday from "./pages/CoachToday";
 import CoachLogs from "./pages/coach/CoachLogs";
+import TeamCalendar from "./pages/coach/TeamCalendar";
+import TeamEventPage from "./pages/coach/TeamEventPage";
+import TeamLoad from "./pages/coach/TeamLoad";
+import MyTeamEvents from "./pages/teamEvents/MyTeamEvents";
+import MyTeamEventPage from "./pages/teamEvents/MyTeamEventPage";
+import MyTeamLoad from "./pages/teamEvents/MyTeamLoad";
 import CoachMessages from "./pages/CoachMessages";
 import CoachMentalReview from "./pages/CoachMentalReview";
 import CoachAthleteOverview from "./pages/CoachAthleteOverview";
@@ -272,6 +278,15 @@ const AnimatedRoutes = () => {
         <Route path="/coach/consents" element={<Page><CoachConsents /></Page>} />
         <Route path="/coach/today" element={<Page><CoachToday /></Page>} />
         <Route path="/coach/logs" element={<Page><CoachLogs /></Page>} />
+        <Route path="/coach/team-calendar" element={<Page><TeamCalendar /></Page>} />
+        <Route path="/coach/team-events/:eventId" element={<Page><TeamEventPage /></Page>} />
+        <Route path="/coach/team-load" element={<Page><TeamLoad /></Page>} />
+        <Route path="/team-events" element={<Page><MyTeamEvents /></Page>} />
+        <Route path="/team-events/:eventId" element={<Page><MyTeamEventPage /></Page>} />
+        <Route path="/team-load" element={<Page><MyTeamLoad /></Page>} />
+        <Route path="/parent-dashboard/team-events" element={<Page><MyTeamEvents parentView /></Page>} />
+        <Route path="/parent-dashboard/team-events/:eventId" element={<Page><MyTeamEventPage parentView /></Page>} />
+        <Route path="/parent-dashboard/team-load" element={<Page><MyTeamLoad parentView /></Page>} />
         <Route path="/coach/messages" element={<Page><CoachMessages /></Page>} />
         <Route path="/coach/mental" element={<Page><CoachMentalReview /></Page>} />
         <Route path="/coach/athlete/:athleteId" element={<Page><CoachAthleteOverview /></Page>} />

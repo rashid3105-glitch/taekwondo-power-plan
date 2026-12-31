@@ -26,6 +26,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button as UIButton } from "@/components/ui/button";
 import { isDeviceRemembered, rememberDevice } from "@/lib/mfaRemember";
 import coachAthlete from "@/assets/coach-athlete.jpg";
+import { useActiveClub } from "@/contexts/ActiveClubContext";
 
 const GOLD = "hsl(var(--primary))";
 const BG = "hsl(var(--background))";
@@ -46,6 +47,7 @@ export default function AuthPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { t } = useLanguage();
+  const { reload: reloadActiveClub } = useActiveClub();
 
   const params = new URLSearchParams(window.location.search);
   const redirectTo = params.get("redirect");
@@ -114,6 +116,11 @@ export default function AuthPage() {
           description: t("inviteErrInvalidDesc"),
           variant: "destructive",
         });
+      } else {
+        // The club was loaded when the session started, before the invite was
+        // applied. Load it again so the first screen already knows the club
+        // and its sport.
+        await reloadActiveClub();
       }
     }
     try {

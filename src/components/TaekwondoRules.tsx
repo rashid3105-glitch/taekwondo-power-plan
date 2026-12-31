@@ -127,8 +127,8 @@ function Sections({ sections, dir }: { sections: { id: string; title: string; bo
 }
 
 function groupLabel(tx: Tx, g: PoomsaeGroup): string {
-  if (!("n" in g)) return tx(g.kind === "cadet" ? "gCadet" : "gJunior");
-  return tx(g.kind === "under" ? "gUnder" : "gOver", { n: g.n });
+  if ("n" in g) return tx(g.kind === "under" ? "gUnder" : "gOver", { n: g.n });
+  return tx(g.kind === "cadet" ? "gCadet" : "gJunior");
 }
 
 function GroupChips({ tx, groups }: { tx: Tx; groups: readonly PoomsaeGroup[] }) {

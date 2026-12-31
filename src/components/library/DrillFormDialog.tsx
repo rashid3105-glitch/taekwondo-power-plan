@@ -10,6 +10,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { toast } from "sonner";
 import { useLanguage } from "@/i18n/LanguageContext";
 import type { TranslationKey } from "@/i18n/translations";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
+import { sportTermKey } from "@/lib/sportTerms";
 
 export interface DrillRecord {
   id: string;
@@ -52,6 +54,7 @@ interface Props {
 
 export function DrillFormDialog({ open, onOpenChange, clubId, drill, categories, uploadCount, onSaved }: Props) {
   const { t } = useLanguage();
+  const { profile: sportProfile } = useMySportProfile();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<string>(categories[0] || "technique");
@@ -153,7 +156,7 @@ export function DrillFormDialog({ open, onOpenChange, clubId, drill, categories,
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 {categories.map((c) => (
-                  <SelectItem key={c} value={c}>{t(CATEGORY_LABEL_KEY[c] || ("drillCatOther" as TranslationKey))}</SelectItem>
+                  <SelectItem key={c} value={c}>{t(sportTermKey(sportProfile.slug, CATEGORY_LABEL_KEY[c] || "drillCatOther"))}</SelectItem>
                 ))}
               </SelectContent>
             </Select>

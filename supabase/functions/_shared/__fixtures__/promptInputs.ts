@@ -1,0 +1,42 @@
+// Fixed inputs shared by the golden-prompt generator and the regression test.
+// The goldens in taekwondoPrompts.json were rendered from the taekwondo-only
+// prompt templates as they were before the functions became sport-aware.
+
+export const INPUTS = {
+  lang: "Danish",
+  langName: "Danish",
+  profile: {
+    discipline: "sparring",
+    belt_level: "3rd kup",
+    experience_years: 6,
+    age: 17,
+    weight_kg: 63.5,
+    sessions_per_week: 4,
+    current_injury: "Sore left hamstring",
+  },
+  scores: { focusConcentration: 3.5, competitionAnxiety: 2, motivation: 4.25 },
+  totalScore: 19,
+  safeAnswersText: "- q1: Often\n- q2: Rarely",
+  competition: { name: "Nordic Open", date: "2026-11-14", result: "Silver", priority: "A" },
+  ratingsText: "- focus: 6/10\n- nerves: 3/10",
+  reflectionsText: "- best: My counter kicks",
+  baselineText: "No recent baseline mental assessment available.",
+  safeBelt: "3rd kup",
+  safeExperience: "6",
+  safeInjuryBlock: "\n<<<ATHLETE-REPORTED INJURY>>>\nSore left hamstring\n<<<END>>>",
+  goalsText: "weight loss, more energy",
+  custom_calories: 2300,
+  wantsWeightLoss: true,
+  prof: { age: 17, belt_level: "3rd kup", discipline: "sparring" },
+  currentKg: 65.2,
+  targetKg: 63,
+  daysToEvent: 21,
+  safeInjury: "Pulled hamstring during a high kick",
+  athlete: { display_name: "Test", belt_level: "3rd kup", weight_category: "-63 kg" },
+  week: { start: "2026-11-02", end: "2026-11-08" },
+  diaryText: "- 2026-11-03 [training] mood 4/5, energy 3/5: Good session",
+  readinessText: "(none)",
+  workoutText: "- 2026-11-03 gym: 5/6 exercises completed",
+  metrics: { period: { year: 2026, month: 11 }, training: { sessions: 12 }, diary: { injury_entries: 0 } },
+  desired: 5,
+} as const;

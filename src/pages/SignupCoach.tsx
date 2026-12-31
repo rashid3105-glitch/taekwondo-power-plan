@@ -11,6 +11,9 @@ import { Eye, EyeOff, Loader2, Copy, Check, MessageCircle, Mail, ArrowRight } fr
 import logo from "@/assets/logo.png";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { useResendCooldown } from "@/hooks/useResendCooldown";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DEFAULT_SPORT, SPORT_ORDER, type SportSlug } from "@/config/sportProfiles";
+import { sportName } from "@/lib/sportTerms";
 
 type Step = "account" | "verify" | "club" | "invite";
 type Band = "1-5" | "6-15" | "16-30" | "30+";
@@ -20,7 +23,7 @@ export default function SignupCoach() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const resend = useResendCooldown();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [step, setStep] = useState<Step>("account");
   const [loading, setLoading] = useState(false);
 
@@ -33,6 +36,7 @@ export default function SignupCoach() {
   // Club
   const [clubName, setClubName] = useState("");
   const [band, setBand] = useState<Band>("1-5");
+  const [sport, setSport] = useState<SportSlug>(DEFAULT_SPORT);
 
   // Invite
   const [inviteCode, setInviteCode] = useState<string>("");
@@ -61,6 +65,8 @@ export default function SignupCoach() {
             wants_coach: true,
             wants_demo: true,
             coach_club_name: clubName.trim(),
+            // Kept with the account so the choice survives e-mail confirmation.
+            coach_club_sport: sport,
           },
           emailRedirectTo: `${window.location.origin}/auth?tab=signin`,
         },
@@ -80,7 +86,7 @@ export default function SignupCoach() {
       const { data, error } = await supabase.functions.invoke("bootstrap-coach-trial", {
         body: skipClub
           ? {}
-          : { club_name: clubName.trim(), athlete_band: band },
+          : { club_name: clubName.trim(), athlete_band: band, sport },
       });
       if (error) throw error;
       if (!data?.code) throw new Error("No invite code returned");
@@ -161,6 +167,17 @@ export default function SignupCoach() {
                     className="h-11 rounded-xl"
                   />
                   <p className="text-[10px] text-muted-foreground/70">{t("signupClubNameHint")}</p>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="clubSport" className="text-xs font-medium">{t("profileSport")}</Label>
+                  <Select value={sport} onValueChange={(v) => setSport(v as SportSlug)}>
+                    <SelectTrigger id="clubSport" className="h-11 rounded-xl" aria-label={t("profileSport")}><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {SPORT_ORDER.map((slug) => (
+                        <SelectItem key={slug} value={slug}>{sportName(slug, locale, t)}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="email" className="text-xs font-medium">Email</Label>
@@ -278,6 +295,18 @@ export default function SignupCoach() {
                     className="h-11 rounded-xl"
                     required
                   />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="clubSportStep" className="text-xs font-medium">{t("profileSport")}</Label>
+                  <Select value={sport} onValueChange={(v) => setSport(v as SportSlug)}>
+                    <SelectTrigger id="clubSportStep" className="h-11 rounded-xl" aria-label={t("profileSport")}><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {SPORT_ORDER.map((slug) => (
+                        <SelectItem key={slug} value={slug}>{sportName(slug, locale, t)}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="space-y-1.5">

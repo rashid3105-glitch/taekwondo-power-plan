@@ -4,7 +4,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { z } from "https://esm.sh/zod@3.23.8";
 import { checkAIEntitlement } from "../_shared/checkEntitlement.ts";
-import { sanitizePromptText } from "../_shared/sanitizePrompt.ts";
+import { resolveAthleteSport } from "../_shared/athleteSport.ts";
+import { buildCompetitionPlanPrompt, sanitizeMatchPrepPlan, usesWeightClasses } from "./planLogic.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -70,7 +71,7 @@ Deno.serve(async (req) => {
     const supaUser = createClient(SUPABASE_URL, ANON, { global: { headers: { Authorization: auth } } });
     const supaAdmin = createClient(SUPABASE_URL, SERVICE);
 
-    const { data: { user } } = await supaUser.auth.getUser();
+    const { data: { user } } = await supaUser.auth.getUser(auth.replace("Bearer ", ""));
     if (!user) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
     const notEntitled = await checkAIEntitlement(user.id, corsHeaders);
@@ -88,12 +89,18 @@ Deno.serve(async (req) => {
     const athleteId: string = comp.user_id;
     const today = new Date().toISOString().slice(0, 10);
 
+    // The athlete's own club decides the sport (a coach's club is never used).
+    const sportCtx = await resolveAthleteSport(supaAdmin, athleteId);
+    // Sports without weight classes get a match preparation plan: no weight is
+    // read, required or written, and target_kg / current_kg are ignored.
+    const weightSport = usesWeightClasses(sportCtx);
+
     // Apply overrides using service role (coach may not have UPDATE on competitions / weight_logs INSERT).
-    if (typeof parsed.data.target_kg === "number" && parsed.data.target_kg !== Number(comp.weight_class_kg)) {
+    if (weightSport && typeof parsed.data.target_kg === "number" && parsed.data.target_kg !== Number(comp.weight_class_kg)) {
       await supaAdmin.from("competitions").update({ weight_class_kg: parsed.data.target_kg }).eq("id", comp.id);
       comp.weight_class_kg = parsed.data.target_kg;
     }
-    if (typeof parsed.data.current_kg === "number") {
+    if (weightSport && typeof parsed.data.current_kg === "number") {
       await supaAdmin.from("weight_logs").upsert(
         { user_id: athleteId, weight_kg: parsed.data.current_kg, log_date: today },
         { onConflict: "user_id,log_date" },
@@ -102,10 +109,12 @@ Deno.serve(async (req) => {
     }
 
     const { data: prof } = await supaAdmin.from("profiles").select("weight_kg, age, belt_level, discipline").eq("user_id", athleteId).single();
-    const { data: latestWeight } = await supaAdmin.from("weight_logs").select("weight_kg, log_date").eq("user_id", athleteId).order("log_date", { ascending: false }).limit(1).maybeSingle();
+    const { data: latestWeight } = weightSport
+      ? await supaAdmin.from("weight_logs").select("weight_kg, log_date").eq("user_id", athleteId).order("log_date", { ascending: false }).limit(1).maybeSingle()
+      : { data: null };
 
-    const currentKg = Number(parsed.data.current_kg ?? latestWeight?.weight_kg ?? prof?.weight_kg ?? 0);
-    const targetKg = Number(comp.weight_class_kg ?? currentKg);
+    const currentKg = weightSport ? Number(parsed.data.current_kg ?? latestWeight?.weight_kg ?? prof?.weight_kg ?? 0) : 0;
+    const targetKg = weightSport ? Number(comp.weight_class_kg ?? currentKg) : 0;
     const daysToEvent = Math.max(0, Math.round((new Date(comp.event_date).getTime() - Date.now()) / 86400000));
     const cutKg = Math.max(0, currentKg - targetKg);
     const safeRatePerWeek = 0.7;
@@ -115,7 +124,7 @@ Deno.serve(async (req) => {
     const langName = LANG_NAMES[locale] || "English";
 
     const warnings: string[] = [];
-    if (currentKg <= 0) {
+    if (weightSport && currentKg <= 0) {
       return new Response(JSON.stringify({ error: "missing_weight", message: "Athlete weight is required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     if (cutKg > maxSafeCut) warnings.push(warnCutTooFast(locale, cutKg, daysToEvent));
@@ -123,12 +132,7 @@ Deno.serve(async (req) => {
     if (daysToEvent < 7 && cutKg > 1.5) warnings.push(warnLessThanWeek(locale));
 
     const apiKey = Deno.env.get("LOVABLE_API_KEY")!;
-    const prompt = `You are a TKD performance coach. Generate a JSON peaking and weight-cut plan.
-Athlete: age ${prof?.age ? Number(prof.age) : "?"}, ${sanitizePromptText(prof?.belt_level ?? "?", 30)} belt, discipline ${sanitizePromptText(prof?.discipline ?? "sparring", 30)}.
-Current weight: ${currentKg} kg. Target: ${targetKg} kg. Days to event: ${daysToEvent}. Priority: ${sanitizePromptText(comp.priority, 20)}.
-IMPORTANT: All human-readable strings (taperSummary, focus, volumeChange, intensity, calorieAdjustment, fluid, carbCycling, hydration, peakDayProtocol) MUST be written in ${langName}. JSON keys stay in English.
-Return strict JSON: { "taperSummary": string (2-3 sentences), "weeklyTaper": [{"week": number, "focus": string, "volumeChange": string, "intensity": string}], "weightCut": [{"day": number, "targetKg": number, "calorieAdjustment": string, "fluid": string}], "nutritionAdjustments": { "dailyCalories": number, "carbCycling": string, "hydration": string }, "peakDayProtocol": string }.
-Keep it concise. No markdown, only JSON.`;
+    const prompt = buildCompetitionPlanPrompt(sportCtx, { prof, comp, currentKg, targetKg, daysToEvent, langName });
 
     const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -146,8 +150,16 @@ Keep it concise. No markdown, only JSON.`;
     const aiJson = await aiRes.json();
     let plan: any = {};
     try { plan = JSON.parse(aiJson.choices?.[0]?.message?.content || "{}"); } catch { plan = {}; }
-    plan.warnings = warnings;
-    plan.meta = { currentKg, targetKg, cutKg, daysToEvent, generatedAt: new Date().toISOString() };
+    if (weightSport) {
+      plan.warnings = warnings;
+      plan.meta = { currentKg, targetKg, cutKg, daysToEvent, generatedAt: new Date().toISOString() };
+    } else {
+      // Enforced in code, not only in the prompt: no weight cut, target weight,
+      // calorie figure or fluid restriction can leave this function.
+      plan = sanitizeMatchPrepPlan(plan);
+      plan.warnings = [];
+      plan.meta = { planType: "match_prep", daysToEvent, generatedAt: new Date().toISOString() };
+    }
 
     const { error: upErr } = await supaAdmin.from("competitions").update({ plan_data: plan }).eq("id", comp.id);
     if (upErr) {

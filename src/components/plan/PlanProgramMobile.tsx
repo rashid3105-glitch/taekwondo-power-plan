@@ -11,6 +11,8 @@ import {
   type PeriodizationPhase,
   type PhaseKind,
 } from "@/lib/planProgression";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
+import { clubSessionLabel } from "@/lib/sportTerms";
 
 interface Props {
   weeklySchedule: any[];
@@ -50,11 +52,10 @@ const SESSION_HEX: Record<string, string> = {
   rest: "#71717A",
 };
 
-const SESSION_LABEL: Record<string, string> = {
-  tkd: "TKD",
-  gym: "GYM",
-  recovery: "REC",
-  rest: "REST",
+const SESSION_LABEL_KEY: Record<string, string> = {
+  gym: "planTagGym",
+  recovery: "planTagRecovery",
+  rest: "planTagRest",
 };
 
 export function PlanProgramMobile({
@@ -66,6 +67,9 @@ export function PlanProgramMobile({
   selectedDay = null,
 }: Props) {
   const { t, locale } = useLanguage();
+  const { profile: sportProfile } = useMySportProfile();
+  // The stored type stays "tkd"; the label is the club's own sport.
+  const sessLabel = (type: string) => type === "tkd" ? clubSessionLabel(sportProfile.slug, t).toUpperCase() : SESSION_LABEL_KEY[type] ? t(SESSION_LABEL_KEY[type] as any) : undefined;
   const [activeWeek, setActiveWeek] = useState(selectedWeek);
   const [view, setView] = useState<"week" | "day">("week");
   const [dayInView, setDayInView] = useState<number | null>(null);
@@ -148,7 +152,7 @@ export function PlanProgramMobile({
                       border: `0.5px solid ${sHex}40`,
                     }}
                   >
-                    {SESSION_LABEL[sess.type] || sess.type.toUpperCase()}
+                    {sessLabel(sess.type) || sess.type.toUpperCase()}
                   </span>
                   <span className="text-[11px] text-white/60 truncate ml-2">{sess.label}</span>
                 </div>
@@ -284,7 +288,7 @@ export function PlanProgramMobile({
                           border: `0.5px solid ${hex}35`,
                         }}
                       >
-                        {SESSION_LABEL[s.type] || s.type}
+                        {sessLabel(s.type) || s.type}
                       </span>
                     );
                   })}

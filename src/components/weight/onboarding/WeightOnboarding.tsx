@@ -16,6 +16,8 @@ interface Props {
   saving?: boolean;
   onCancel?: () => void;
   onComplete: (g: Omit<WeightGoal, "id">) => void | Promise<void>;
+  /** False for sports without weight loss (football): the option is not offered. */
+  allowLoss?: boolean;
 }
 
 type Focus = "loss" | "gain" | "maintain";
@@ -23,7 +25,7 @@ type Focus = "loss" | "gain" | "maintain";
 const MOTIVATIONS = ["performance", "recovery", "weightClass", "energy", "noDiets", "routines"];
 const CHALLENGES = ["routines", "planning", "temptations", "portions", "inspiration", "aroundTraining"];
 
-export function WeightOnboarding({ currentWeight, age, saving, onCancel, onComplete }: Props) {
+export function WeightOnboarding({ currentWeight, age, saving, onCancel, onComplete, allowLoss = true }: Props) {
   const { t } = useLanguage();
 
   const [step, setStep] = useState(0);
@@ -130,7 +132,7 @@ export function WeightOnboarding({ currentWeight, age, saving, onCancel, onCompl
             value={focus}
             onSelect={(v) => { setFocus(v as Focus); next(); }}
             options={[
-              { value: "loss", label: t("woFocusLoss") },
+              ...(allowLoss ? [{ value: "loss", label: t("woFocusLoss") }] : []),
               { value: "gain", label: t("woFocusGain") },
               { value: "maintain", label: t("woFocusMaintain") },
             ]}

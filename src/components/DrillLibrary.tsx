@@ -10,6 +10,7 @@ import { useActiveClub } from "@/contexts/ActiveClubContext";
 import { useMySportProfile } from "@/hooks/useMySportProfile";
 import { DrillFormDialog, type DrillRecord } from "@/components/library/DrillFormDialog";
 import type { TranslationKey } from "@/i18n/translations";
+import { sportTermKey } from "@/lib/sportTerms";
 
 export const DRILL_UPLOAD_LIMIT = 5;
 export const DRILL_MAX_BYTES = 10 * 1024 * 1024;
@@ -145,7 +146,7 @@ export function DrillLibrary() {
               onClick={() => setOpenCats((o) => ({ ...o, [cat]: !o[cat] }))}
               className="w-full flex items-center justify-between gap-3 px-4 py-3 hover:bg-secondary/40 transition-colors text-left"
             >
-              <span className="font-bold text-card-foreground text-sm">{t(CATEGORY_LABEL_KEY[cat])}</span>
+              <span className="font-bold text-card-foreground text-sm">{t(sportTermKey(sportProfile.slug, CATEGORY_LABEL_KEY[cat]))}</span>
               <span className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground">{items.length}</span>
                 {isOpen ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}

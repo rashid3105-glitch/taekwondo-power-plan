@@ -15,6 +15,8 @@ export interface HiitWorkout {
   name: string;
   category: "kicks" | "conditioning" | "footwork" | "sparring";
   level: "beginner" | "intermediate" | "advanced";
+  /** Built on kicks even though its category is not "kicks". */
+  usesKicks?: boolean;
   description: string;
   intervals: HiitInterval[];
   nameLocales?: Partial<Record<LocaleKey, string>>;
@@ -120,6 +122,7 @@ export const HIIT_WORKOUTS: HiitWorkout[] = [
   },
   {
     id: "footwork-flow",
+    usesKicks: true,
     name: "Footwork Flow",
     category: "footwork",
     level: "beginner",
@@ -194,6 +197,7 @@ export const HIIT_WORKOUTS: HiitWorkout[] = [
   },
   {
     id: "conditioning-emom",
+    usesKicks: true,
     name: "Conditioning EMOM",
     category: "conditioning",
     level: "intermediate",
