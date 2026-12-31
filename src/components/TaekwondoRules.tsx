@@ -113,9 +113,9 @@ function DenmarkBox({ tx, keys }: { tx: Tx; keys: RulesKey[] }) {
   );
 }
 
-function Sections({ sections }: { sections: { id: string; title: string; body: ReactNode }[] }) {
+function Sections({ sections, dir }: { sections: { id: string; title: string; body: ReactNode }[]; dir: "ltr" | "rtl" }) {
   return (
-    <Accordion type="single" collapsible defaultValue={sections[0].id} className="rounded-xl border border-border bg-card px-4">
+    <Accordion dir={dir} type="single" collapsible defaultValue={sections[0].id} className="rounded-xl border border-border bg-card px-4">
       {sections.map((s, i) => (
         <AccordionItem key={s.id} value={s.id} className={i === sections.length - 1 ? "border-b-0" : undefined}>
           <AccordionTrigger className="min-h-11 gap-3 text-start text-sm font-bold text-foreground">{s.title}</AccordionTrigger>
@@ -127,8 +127,7 @@ function Sections({ sections }: { sections: { id: string; title: string; body: R
 }
 
 function groupLabel(tx: Tx, g: PoomsaeGroup): string {
-  if (g.kind === "cadet") return tx("gCadet");
-  if (g.kind === "junior") return tx("gJunior");
+  if (!("n" in g)) return tx(g.kind === "cadet" ? "gCadet" : "gJunior");
   return tx(g.kind === "under" ? "gUnder" : "gOver", { n: g.n });
 }
 
@@ -156,6 +155,9 @@ export function TaekwondoRules() {
   const p = POOMSAE_FACTS;
   const minus = (n: number) => `−${formatScore(n, locale)}`;
   const score = (n: number) => formatScore(n, locale);
+
+  // Radix tabs and accordions default to left-to-right, so pass the page direction on.
+  const dir = locale === "ar" ? "rtl" : "ltr";
 
   useEffect(() => { markRulesSeen(); }, []);
 
@@ -279,6 +281,7 @@ export function TaekwondoRules() {
 
   return (
     <Tabs
+      dir={dir}
       value={tab}
       onValueChange={(v) => setParams((prev) => {
         const next = new URLSearchParams(prev);
@@ -313,7 +316,7 @@ export function TaekwondoRules() {
           ]} />
           <Bullets tx={tx} keys={["ptGamJeom", "ptPassive"]} />
         </section>
-        <Sections sections={sparringSections} />
+        <Sections dir={dir} sections={sparringSections} />
         <DenmarkBox tx={tx} keys={["dk1", "dk2", "dk3", "dk4", "dk5", "dk6", "dk7", "dk8", "dk9"]} />
       </TabsContent>
 
@@ -328,7 +331,7 @@ export function TaekwondoRules() {
             { href: p.links.dtaf, label: tx("pmLinkDtaf") },
           ]}
         />
-        <Sections sections={poomsaeSections} />
+        <Sections dir={dir} sections={poomsaeSections} />
         <DenmarkBox tx={tx} keys={["pdk1", "pdk2"]} />
       </TabsContent>
     </Tabs>
