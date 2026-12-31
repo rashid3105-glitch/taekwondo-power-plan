@@ -5441,6 +5441,18 @@ export type Database = {
         Returns: number
       }
       can_chat_with: { Args: { _a: string; _b: string }; Returns: boolean }
+      can_manage_team_events: { Args: { _club: string }; Returns: boolean }
+      can_view_team_event: {
+        Args: { _club: string; _team: string }
+        Returns: boolean
+      }
+      cancel_team_event: {
+        Args: { _event_id: string; _reason?: string; _scope?: string }
+        Returns: {
+          cancelled_count: number
+          deleted_count: number
+        }[]
+      }
       canonical_country_name: { Args: { _country: string }; Returns: string }
       cleanup_archived_survey_templates: {
         Args: Record<PropertyKey, never>
@@ -5468,7 +5480,58 @@ export type Database = {
         Args: { _member_ids: string[]; _title: string }
         Returns: string
       }
+      create_team_event_series: {
+        Args: {
+          _club_id: string
+          _duration_minutes: number
+          _first_date: string
+          _kind: string
+          _location?: string
+          _notes?: string
+          _response_deadline_hours?: number
+          _start_time: string
+          _team_id: string
+          _time_zone?: string
+          _title: string
+          _until: string
+        }
+        Returns: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          club_id: string
+          created_at: string
+          created_by: string | null
+          ends_at: string
+          goals_against: number | null
+          goals_for: number | null
+          home_away: string | null
+          id: string
+          kind: string
+          location: string | null
+          notes: string | null
+          opponent: string | null
+          response_deadline: string | null
+          series_id: string | null
+          starts_at: string
+          team_id: string | null
+          title: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "team_events"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       delete_chat_message: { Args: { _id: string }; Returns: undefined }
+      delete_team_event: {
+        Args: { _event_id: string; _reason?: string; _scope?: string }
+        Returns: {
+          cancelled_count: number
+          deleted_count: number
+        }[]
+      }
       diary_health_fields: {
         Args: { _entry_ids: string[] }
         Returns: {
@@ -5541,6 +5604,58 @@ export type Database = {
       get_club_minor_access: { Args: { _club_id: string }; Returns: boolean }
       get_club_test_medians: { Args: { _athlete_id: string }; Returns: Json }
       get_invite_by_code: { Args: { _code: string }; Returns: Json }
+      get_my_team_events: {
+        Args: {
+          _athlete_id: string
+          _club_id: string
+          _from: string
+          _to: string
+        }
+        Returns: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          club_id: string
+          created_at: string
+          created_by: string | null
+          ends_at: string
+          goals_against: number | null
+          goals_for: number | null
+          home_away: string | null
+          id: string
+          kind: string
+          location: string | null
+          notes: string | null
+          opponent: string | null
+          response_deadline: string | null
+          series_id: string | null
+          starts_at: string
+          team_id: string | null
+          title: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "team_events"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      get_my_team_load: {
+        Args: { _athlete_id?: string; _from: string; _to: string }
+        Returns: {
+          ends_at: string
+          event_id: string
+          kind: string
+          load: number
+          minutes: number
+          rpe: number
+          rpe_source: string
+          starts_at: string
+          status: string
+          team_id: string
+          user_id: string
+        }[]
+      }
       get_parent_invite_info: { Args: { _code: string }; Returns: Json }
       get_profile_protected_fields: {
         Args: { _user_id: string }
@@ -5559,6 +5674,52 @@ export type Database = {
       get_squad_overview: {
         Args: { _club_id?: string; _coach_id: string }
         Returns: Json
+      }
+      get_team_event_audience: {
+        Args: { _event_id: string }
+        Returns: {
+          avatar_url: string
+          display_name: string
+          user_id: string
+        }[]
+      }
+      get_team_event_response_totals: {
+        Args: { _event_ids: string[] }
+        Returns: {
+          audience_count: number
+          event_id: string
+          maybe_count: number
+          no_count: number
+          yes_count: number
+        }[]
+      }
+      get_team_event_subjects: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          avatar_url: string
+          club_id: string
+          display_name: string
+          is_self: boolean
+          sport: string
+          teams: Json
+          user_id: string
+        }[]
+      }
+      get_team_load: {
+        Args: { _club_id: string; _from: string; _team_id: string; _to: string }
+        Returns: {
+          ends_at: string
+          event_id: string
+          kind: string
+          load: number
+          minutes: number
+          rpe: number
+          rpe_source: string
+          starts_at: string
+          status: string
+          team_id: string
+          user_id: string
+        }[]
       }
       get_unread_chat_counts: {
         Args: Record<PropertyKey, never>
@@ -5688,173 +5849,6 @@ export type Database = {
         Args: { _club_id: string; _enabled: boolean }
         Returns: undefined
       }
-      set_superadmin_active: { Args: { _active: boolean }; Returns: boolean }
-      start_direct_thread: { Args: { _other_user: string }; Returns: string }
-      submit_survey: {
-        Args: { _answers: Json; _is_anonymous: boolean; _survey_id: string }
-        Returns: string
-      }
-      can_manage_team_events: { Args: { _club: string }; Returns: boolean }
-      can_view_team_event: {
-        Args: { _club: string; _team: string }
-        Returns: boolean
-      }
-      cancel_team_event: {
-        Args: { _event_id: string; _reason?: string; _scope?: string }
-        Returns: {
-          cancelled_count: number
-          deleted_count: number
-        }[]
-      }
-      create_team_event_series: {
-        Args: {
-          _club_id: string
-          _duration_minutes: number
-          _first_date: string
-          _kind: string
-          _location?: string
-          _notes?: string
-          _response_deadline_hours?: number
-          _start_time: string
-          _team_id: string
-          _time_zone?: string
-          _title: string
-          _until: string
-        }
-        Returns: {
-          cancel_reason: string | null
-          cancelled_at: string | null
-          club_id: string
-          created_at: string
-          created_by: string | null
-          ends_at: string
-          goals_against: number | null
-          goals_for: number | null
-          home_away: string | null
-          id: string
-          kind: string
-          location: string | null
-          notes: string | null
-          opponent: string | null
-          response_deadline: string | null
-          series_id: string | null
-          starts_at: string
-          team_id: string | null
-          title: string
-          updated_at: string
-        }[]
-        SetofOptions: {
-          from: "*"
-          to: "team_events"
-          isOneToOne: false
-          isSetofReturn: true
-        }
-      }
-      delete_team_event: {
-        Args: { _event_id: string; _reason?: string; _scope?: string }
-        Returns: {
-          cancelled_count: number
-          deleted_count: number
-        }[]
-      }
-      get_my_team_events: {
-        Args: {
-          _athlete_id: string
-          _club_id: string
-          _from: string
-          _to: string
-        }
-        Returns: {
-          cancel_reason: string | null
-          cancelled_at: string | null
-          club_id: string
-          created_at: string
-          created_by: string | null
-          ends_at: string
-          goals_against: number | null
-          goals_for: number | null
-          home_away: string | null
-          id: string
-          kind: string
-          location: string | null
-          notes: string | null
-          opponent: string | null
-          response_deadline: string | null
-          series_id: string | null
-          starts_at: string
-          team_id: string | null
-          title: string
-          updated_at: string
-        }[]
-        SetofOptions: {
-          from: "*"
-          to: "team_events"
-          isOneToOne: false
-          isSetofReturn: true
-        }
-      }
-      get_my_team_load: {
-        Args: { _athlete_id?: string; _from: string; _to: string }
-        Returns: {
-          ends_at: string
-          event_id: string
-          kind: string
-          load: number
-          minutes: number
-          rpe: number
-          rpe_source: string
-          starts_at: string
-          status: string
-          team_id: string
-          user_id: string
-        }[]
-      }
-      get_team_event_audience: {
-        Args: { _event_id: string }
-        Returns: {
-          avatar_url: string
-          display_name: string
-          user_id: string
-        }[]
-      }
-      get_team_event_response_totals: {
-        Args: { _event_ids: string[] }
-        Returns: {
-          audience_count: number
-          event_id: string
-          maybe_count: number
-          no_count: number
-          yes_count: number
-        }[]
-      }
-      get_team_event_subjects: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          avatar_url: string
-          club_id: string
-          display_name: string
-          is_self: boolean
-          sport: string
-          teams: Json
-          user_id: string
-        }[]
-      }
-      get_team_load: {
-        Args: { _club_id: string; _from: string; _team_id: string; _to: string }
-        Returns: {
-          ends_at: string
-          event_id: string
-          kind: string
-          load: number
-          minutes: number
-          rpe: number
-          rpe_source: string
-          starts_at: string
-          status: string
-          team_id: string
-          user_id: string
-        }[]
-      }
       set_my_team_event_rpe: {
         Args: { _event_id: string; _rpe: number }
         Returns: {
@@ -5876,6 +5870,12 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      set_superadmin_active: { Args: { _active: boolean }; Returns: boolean }
+      start_direct_thread: { Args: { _other_user: string }; Returns: string }
+      submit_survey: {
+        Args: { _answers: Json; _is_anonymous: boolean; _survey_id: string }
+        Returns: string
       }
       team_event_audience_includes: {
         Args: { _club: string; _team: string; _user: string }
