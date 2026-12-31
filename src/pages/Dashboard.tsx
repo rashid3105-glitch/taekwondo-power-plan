@@ -46,7 +46,6 @@ import { AppFooter } from "@/components/AppFooter";
 import { Watermark } from "@/components/Watermark";
 import { PhysicalTesting } from "@/components/PhysicalTesting";
 import { Separator } from "@/components/ui/separator";
-import { SplashScreen } from "@/components/SplashScreen";
 // ReadinessCard moved into HubReadinessBanner (conditional + dismissible).
 import { RecoveryTile } from "@/components/RecoveryTile";
 import { ReflectionPromptCard } from "@/components/ReflectionPromptCard";
@@ -787,7 +786,23 @@ export default function Dashboard() {
   };
 
   if (loading) {
-    return <SplashScreen />;
+    return (
+      <div className="min-h-screen bg-background pb-16 sm:pb-0" role="status" aria-label={t("loading")}>
+        <header className="app-header border-b border-border bg-card/50 pt-safe">
+          <div className="container max-w-4xl mx-auto px-3 sm:px-4 py-3 flex items-center justify-between" aria-hidden="true">
+            <div className="h-9 w-36 rounded-md bg-muted animate-pulse" />
+            <div className="h-9 w-9 rounded-full bg-muted animate-pulse" />
+          </div>
+        </header>
+        <div className="container max-w-4xl mx-auto px-3 sm:px-4 py-6 space-y-4" aria-hidden="true">
+          <div className="h-48 rounded-xl bg-muted animate-pulse" />
+          <div className="grid grid-cols-3 gap-3">
+            {[0, 1, 2].map((item) => <div key={item} className="h-24 rounded-xl bg-muted animate-pulse" />)}
+          </div>
+          <div className="h-32 rounded-xl bg-muted animate-pulse" />
+        </div>
+      </div>
+    );
   }
 
   const activePlan = plans.find((p) => p.is_active);
