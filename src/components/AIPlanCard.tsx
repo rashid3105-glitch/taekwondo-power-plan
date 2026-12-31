@@ -1,3 +1,5 @@
+import { downloadTrainingPlanPdf } from "@/lib/trainingPlanPdf";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
 import { useState, useCallback, useMemo } from "react";
 import { ChevronDown, ChevronUp, Shield, Dumbbell, Battery, Download, Loader2, Check, Layers, Youtube, CalendarPlus, Bell, BellOff, ArrowLeftRight, Trash2, Plus, GripVertical, User as UserIcon, Copy, Pencil } from "lucide-react";
 import { SelfTrainingLogDialog } from "@/components/SelfTrainingLogDialog";
@@ -59,157 +61,6 @@ interface AIPlanCardProps {
   athleteUserId?: string;
 }
 
-function renderSessionExercisesPDF(doc: any, session: PlanSession, margin: number, pageW: number, y: number, checkSpace: (n: number) => void) {
-  const typeLabel = TYPE_BADGES[session.type]?.label || session.type;
-
-  checkSpace(30);
-  doc.setFillColor(30, 35, 50);
-  doc.roundedRect(margin, y, pageW, 10, 2, 2, "F");
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
-  doc.setTextColor(255);
-  doc.text(`${session.label}`, margin + 4, y + 7);
-  doc.setFontSize(8);
-  doc.text(typeLabel.toUpperCase(), margin + pageW - 4, y + 7, { align: "right" });
-  doc.setTextColor(0);
-  y += 14;
-
-  if (session.focus) {
-    checkSpace(8);
-    doc.setFont("helvetica", "italic");
-    doc.setFontSize(9);
-    doc.setTextColor(100);
-    doc.text(`Focus: ${session.focus}`, margin + 2, y);
-    doc.setTextColor(0);
-    y += 6;
-  }
-
-  const exercises = session.exercises || [];
-  if (exercises.length > 0) {
-    checkSpace(10);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
-    doc.setTextColor(100);
-    doc.text("#", margin + 2, y);
-    doc.text("Exercise", margin + 10, y);
-    doc.text("Sets×Reps", margin + 90, y);
-    doc.text("Rest", margin + 120, y);
-    doc.text("Tempo", margin + 145, y);
-    doc.setTextColor(0);
-    y += 2;
-    doc.setDrawColor(200);
-    doc.line(margin, y, margin + pageW, y);
-    y += 4;
-
-    for (let j = 0; j < exercises.length; j++) {
-      const ex = exercises[j];
-      checkSpace(20);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(9);
-      doc.text(String(j + 1).padStart(2, "0"), margin + 2, y);
-      doc.setFont("helvetica", "bold");
-      doc.text(ex.name || "", margin + 10, y);
-      doc.setFont("helvetica", "normal");
-      doc.text(`${ex.sets}×${ex.reps}`, margin + 90, y);
-      doc.text(ex.rest || "", margin + 120, y);
-      doc.text(ex.tempo || "—", margin + 145, y);
-      y += 5;
-
-      if (ex.coachingCue) {
-        checkSpace(8);
-        doc.setFontSize(8);
-        doc.setTextColor(80);
-        const cueLines = doc.splitTextToSize(`Coaching: ${ex.coachingCue}`, pageW - 12);
-        doc.text(cueLines, margin + 10, y);
-        y += cueLines.length * 3.5;
-        doc.setTextColor(0);
-      }
-
-      if (ex.whyItMatters) {
-        checkSpace(8);
-        doc.setFontSize(8);
-        doc.setTextColor(0, 130, 130);
-        const whyLines = doc.splitTextToSize(`Why it matters: ${ex.whyItMatters}`, pageW - 12);
-
-        doc.text(whyLines, margin + 10, y);
-        y += whyLines.length * 3.5;
-        doc.setTextColor(0);
-      }
-
-      if (ex.alternatives?.length > 0) {
-        checkSpace(12);
-        doc.setFontSize(8);
-        doc.setFont("helvetica", "bold");
-        doc.setTextColor(100);
-        doc.text("Alternatives:", margin + 10, y);
-        y += 3.5;
-        doc.setFont("helvetica", "normal");
-        for (const alt of ex.alternatives) {
-          const altLine = doc.splitTextToSize(`• ${alt.name} — ${alt.reason}`, pageW - 14);
-          doc.text(altLine, margin + 12, y);
-          y += altLine.length * 3.5;
-        }
-        doc.setTextColor(0);
-      }
-
-      y += 3;
-    }
-  } else {
-    checkSpace(10);
-    doc.setFont("helvetica", "italic");
-    doc.setFontSize(9);
-    doc.setTextColor(120);
-    doc.text("Follow your dojang's programming for this session.", margin + 4, y);
-    doc.setTextColor(0);
-    y += 6;
-  }
-
-  return y;
-}
-
-async function generatePDF(plan: AIPlanCardProps["plan"]) {
-  const { jsPDF } = await import("jspdf");
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
-  const schedule = plan.plan_data?.weeklySchedule || [];
-  const margin = 15;
-  const pageW = 210 - margin * 2;
-  let y = margin;
-
-  const addPage = () => { doc.addPage(); y = margin; };
-  const checkSpace = (needed: number) => { if (y + needed > 280) addPage(); };
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(20);
-  doc.text(plan.name, margin, y);
-  y += 8;
-  doc.setFontSize(9);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(120);
-  doc.text(`Generated ${new Date(plan.created_at).toLocaleDateString()}`, margin, y);
-  y += 12;
-  doc.setTextColor(0);
-
-  for (const day of schedule) {
-    // Day header
-    checkSpace(14);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(13);
-    doc.setTextColor(30, 35, 50);
-    doc.text(day.dayOfWeek, margin, y);
-    doc.setTextColor(0);
-    y += 8;
-
-    const sessions = normalizeDaySessions(day);
-    for (const session of sessions) {
-      y = renderSessionExercisesPDF(doc, session, margin, pageW, y, checkSpace);
-      y += 4;
-    }
-    y += 4;
-  }
-
-  doc.save(`${plan.name.replace(/\s+/g, "_")}.pdf`);
-}
-
 // Map any-language day name to a 0-6 index for translation lookup
 const DAY_NAMES_ALL = [
   ["monday","mandag","måndag","montag","mon","man","mån","mo"],
@@ -264,6 +115,7 @@ export function AIPlanCard({ plan, onPlanUpdated, coachMode = false, athleteUser
   const periodization = localPlanData?.periodization || [];
   const { toast } = useToast();
   const { t, locale } = useLanguage();
+  const { profile: sportProfile } = useMySportProfile();
   const { upsertLog, getLog, today, isPending } = useOfflineWorkoutLogs(plan.id, selectedDay, activeSessionIndex);
 
   // Feedback: collect ids of logs currently shown so we can fetch their feedback
@@ -448,10 +300,10 @@ export function AIPlanCard({ plan, onPlanUpdated, coachMode = false, athleteUser
   const handleDownload = async () => {
     setExporting(true);
     try {
-      await generatePDF({ ...plan, plan_data: localPlanData });
-      toast({ title: "PDF downloaded!" });
+      await downloadTrainingPlanPdf({ ...plan, plan_data: localPlanData }, { locale, t, sportSlug: sportProfile.slug });
+      toast({ title: t("pdfExported") });
     } catch {
-      toast({ title: "PDF export failed", variant: "destructive" });
+      toast({ title: t("planPdfFailed"), variant: "destructive" });
     } finally {
       setExporting(false);
     }
@@ -490,7 +342,7 @@ export function AIPlanCard({ plan, onPlanUpdated, coachMode = false, athleteUser
             <UserIcon className="h-3.5 w-3.5" />
             <span className="hidden sm:inline ml-1">{t("selfLogShort") || "Egen"}</span>
           </Button>
-          <Button variant="outline" size="sm" onClick={handleDownload} disabled={exporting}>
+          <Button variant="outline" size="sm" onClick={handleDownload} disabled={exporting} aria-label={t("exportPdf")} title={t("exportPdf")}>
             {exporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
             <span className="hidden sm:inline ml-1">PDF</span>
           </Button>

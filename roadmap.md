@@ -12,3 +12,5 @@
 - Football step 1 — complete: profiles, safe position handling and general rules, club sport selectors, seven-language labels; typecheck clean, 64 tests pass, authenticated desktop/mobile create/save/reload verified, review clean. The unrelated consent-confirm test-loader blocker is now resolved. No migration or native/marketing changes.
 
 - Football step 9 — player/parent events, answers, own effort and load, football parent attendance, former players, teams wording and help are verified at phone width in English, Danish and Arabic; access/retry checks and typecheck pass. Consent-confirm now has four isolated Vitest handler tests; the original live Deno integration flow remains available separately. Full suite passes: 35 test files, 395 tests. No publish or merge.
+
+- Training-plan PDF language — complete: both downloads share localized export; typecheck clean, 466 tests pass; real da/en/ar PDFs downloaded at phone width and all nine pages inspected. Saved free text is preserved; no publish.

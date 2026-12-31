@@ -1,3 +1,5 @@
+import { downloadTrainingPlanPdf } from "@/lib/trainingPlanPdf";
+import { useMySportProfile } from "@/hooks/useMySportProfile";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
@@ -12,7 +14,6 @@ import { normalizeDaySessions, type PlanSession } from "@/lib/planSessionUtils";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { localizeExerciseName } from "@/lib/planTranslation";
 
-// `label` is the English text of the PDF export; the screen uses `labelKey`.
 const TYPE_BADGES: Record<string, { label: string; labelKey: string; className: string; icon: typeof Shield }> = {
   tkd: { label: "Technique", labelKey: "planBadgeTechnique", className: "bg-gradient-energy", icon: Shield },
   gym: { label: "Gym Session", labelKey: "gymSession", className: "bg-gradient-power", icon: Dumbbell },
@@ -46,103 +47,6 @@ interface PlanViewDialogProps {
   } | null;
 }
 
-async function generatePDF(plan: PlanViewDialogProps["plan"]) {
-  if (!plan) return;
-  const { jsPDF } = await import("jspdf");
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
-  const schedule = plan.plan_data?.weeklySchedule || [];
-  const margin = 15;
-  const pageW = 210 - margin * 2;
-  let y = margin;
-
-  const addPage = () => { doc.addPage(); y = margin; };
-  const checkSpace = (needed: number) => { if (y + needed > 280) addPage(); };
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(20);
-  doc.text(plan.name, margin, y);
-  y += 8;
-  doc.setFontSize(9);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(120);
-  doc.text(`Generated ${new Date(plan.created_at).toLocaleDateString()}`, margin, y);
-  y += 12;
-  doc.setTextColor(0);
-
-  for (const day of schedule) {
-    checkSpace(14);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(13);
-    doc.setTextColor(30, 35, 50);
-    doc.text(day.dayOfWeek, margin, y);
-    doc.setTextColor(0);
-    y += 8;
-
-    const sessions = normalizeDaySessions(day);
-    for (const session of sessions) {
-      const typeLabel = TYPE_BADGES[session.type]?.label || session.type;
-      checkSpace(30);
-      doc.setFillColor(30, 35, 50);
-      doc.roundedRect(margin, y, pageW, 10, 2, 2, "F");
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(11);
-      doc.setTextColor(255);
-      doc.text(session.label || "", margin + 4, y + 7);
-      doc.setFontSize(8);
-      doc.text(typeLabel.toUpperCase(), margin + pageW - 4, y + 7, { align: "right" });
-      doc.setTextColor(0);
-      y += 14;
-
-      if (session.focus) {
-        checkSpace(8);
-        doc.setFont("helvetica", "italic");
-        doc.setFontSize(9);
-        doc.setTextColor(100);
-        doc.text(`Focus: ${session.focus}`, margin + 2, y);
-        doc.setTextColor(0);
-        y += 6;
-      }
-
-      const exercises = session.exercises || [];
-      if (exercises.length > 0) {
-        for (let j = 0; j < exercises.length; j++) {
-          const ex = exercises[j];
-          checkSpace(20);
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(9);
-          doc.text(`${String(j + 1).padStart(2, "0")}. ${ex.name || ""}`, margin + 2, y);
-          doc.setFont("helvetica", "normal");
-          doc.text(`${ex.sets}×${ex.reps}  Rest: ${ex.rest || "—"}`, margin + 90, y);
-          y += 5;
-
-          if (ex.coachingCue) {
-            checkSpace(8);
-            doc.setFontSize(8);
-            doc.setTextColor(80);
-            const cueLines = doc.splitTextToSize(`Coaching: ${ex.coachingCue}`, pageW - 12);
-            doc.text(cueLines, margin + 10, y);
-            y += cueLines.length * 3.5;
-            doc.setTextColor(0);
-          }
-          y += 3;
-        }
-      } else {
-        checkSpace(10);
-        doc.setFont("helvetica", "italic");
-        doc.setFontSize(9);
-        doc.setTextColor(120);
-        doc.text("Follow your dojang's programming.", margin + 4, y);
-        doc.setTextColor(0);
-        y += 6;
-      }
-      y += 4;
-    }
-    y += 4;
-  }
-
-  doc.save(`${plan.name.replace(/\s+/g, "_")}.pdf`);
-}
-
 const PHASE_COLORS: Record<number, string> = {
   0: "border-destructive/40 bg-destructive/5",
   1: "border-accent/40 bg-accent/5",
@@ -162,6 +66,7 @@ function TrainingPlanContent({ plan }: { plan: NonNullable<PlanViewDialogProps["
   const [expandedDays, setExpandedDays] = useState<Set<number>>(new Set());
   const { toast } = useToast();
   const { locale, t } = useLanguage();
+  const { profile: sportProfile } = useMySportProfile();
 
   const schedule = plan.plan_data?.weeklySchedule || [];
   const periodization = plan.plan_data?.periodization || [];
@@ -177,10 +82,10 @@ function TrainingPlanContent({ plan }: { plan: NonNullable<PlanViewDialogProps["
   const handleDownload = async () => {
     setExporting(true);
     try {
-      await generatePDF(plan);
-      toast({ title: "PDF downloaded!" });
+      await downloadTrainingPlanPdf(plan, { locale, t, sportSlug: sportProfile.slug });
+      toast({ title: t("pdfExported") });
     } catch {
-      toast({ title: "PDF export failed", variant: "destructive" });
+      toast({ title: t("planPdfFailed"), variant: "destructive" });
     } finally {
       setExporting(false);
     }
@@ -195,7 +100,7 @@ function TrainingPlanContent({ plan }: { plan: NonNullable<PlanViewDialogProps["
             Generated {new Date(plan.created_at).toLocaleDateString()}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={handleDownload} disabled={exporting} className="flex-shrink-0">
+        <Button variant="outline" size="sm" onClick={handleDownload} disabled={exporting} className="flex-shrink-0" aria-label={t("exportPdf")} title={t("exportPdf")}>
           {exporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
           <span className="ml-1">PDF</span>
         </Button>
