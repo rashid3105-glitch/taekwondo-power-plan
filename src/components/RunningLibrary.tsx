@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Footprints, Sparkles, Trophy, Play, Check, FileDown } from "lucide-react";
+import { ChevronDown, ChevronUp, Footprints, Sparkles, Trophy, Play, Check, FileDown, Loader2 } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageContext";
 import type { TranslationKey } from "@/i18n/translations";
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,7 @@ export function RunningLibrary() {
   const { toast } = useToast();
   const [enrollment, setEnrollment] = useState<RunningEnrollment | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [pdfBusyId, setPdfBusyId] = useState<string | null>(null);
 
   async function loadEnrollment() {
     const { data: { user } } = await supabase.auth.getUser();
@@ -101,13 +102,24 @@ export function RunningLibrary() {
   }
 
   async function handlePdf(p: RunProgram) {
-    const isActive = enrollment?.program_id === p.id;
-    await downloadRunningProgramPdf(p, {
-      locale,
-      programName: `${p.id.startsWith("custom-") ? `${t("runningCustomTitle")} — ` : ""}${programLabel(p)}`,
-      startDate: isActive ? enrollment?.start_date ?? null : null,
-      currentWeek: isActive && enrollment ? programWeekIndex(enrollment.start_date, enrollment.weeks) : null,
-    });
+    setPdfBusyId(p.id);
+    try {
+      const isActive = enrollment?.program_id === p.id;
+      await downloadRunningProgramPdf(p, {
+        locale,
+        programName: `${p.id.startsWith("custom-") ? `${t("runningCustomTitle")} — ` : ""}${programLabel(p)}`,
+        startDate: isActive ? enrollment?.start_date ?? null : null,
+        currentWeek: isActive && enrollment ? programWeekIndex(enrollment.start_date, enrollment.weeks) : null,
+      });
+    } catch (error) {
+      // Dismissing the phone's share sheet is not an export failure.
+      const message = error instanceof Error ? error.message : String(error);
+      if ((error as DOMException)?.name !== "AbortError" && !/cancel/i.test(message)) {
+        toast({ title: t("error"), description: t("planPdfFailed"), variant: "destructive" });
+      }
+    } finally {
+      setPdfBusyId(null);
+    }
   }
 
   const displayed: RunProgram[] = custom ? [...programs, custom] : programs;
@@ -170,8 +182,8 @@ export function RunningLibrary() {
                         {enrollment ? t("runProgSwitch") : t("runProgStart")}
                       </Button>
                     )}
-                    <Button size="sm" variant="outline" onClick={() => void handlePdf(p)} title={t("runProgDownloadPdf")}>
-                      <FileDown className="h-3.5 w-3.5 mr-1" />
+                    <Button size="sm" variant="outline" disabled={pdfBusyId !== null} onClick={() => void handlePdf(p)} title={t("runProgDownloadPdf")}>
+                      {pdfBusyId === p.id ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <FileDown className="h-3.5 w-3.5 mr-1" />}
                       {t("runProgDownloadPdf")}
                     </Button>
                   </div>

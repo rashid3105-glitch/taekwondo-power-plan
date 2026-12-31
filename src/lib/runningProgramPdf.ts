@@ -5,6 +5,10 @@
 import type { RunProgram } from "@/data/runningPrograms";
 import { fmtDuration, fmtPace } from "@/data/runningPrograms";
 import type { Locale } from "@/i18n/translations";
+import { jsPDF } from "jspdf";
+import { Filesystem, Directory } from "@capacitor/filesystem";
+import { Share } from "@capacitor/share";
+import { isNativeApp } from "@/lib/platform";
 
 type L = Record<Locale, string>;
 
@@ -43,7 +47,6 @@ export interface RunPdfMeta {
 }
 
 export async function downloadRunningProgramPdf(program: RunProgram, meta: RunPdfMeta): Promise<void> {
-  const { default: jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const loc: Locale = meta.locale === "ar" ? "en" : meta.locale;
   const s = (key: keyof typeof S) => safe(S[key][loc], loc);
@@ -136,5 +139,25 @@ export async function downloadRunningProgramPdf(program: RunProgram, meta: RunPd
   }
 
   const fileName = `${meta.programName.replace(/[^\w\d-]+/g, "-").toLowerCase()}.pdf`;
-  doc.save(fileName);
+  if (isNativeApp()) {
+    const dataUri = doc.output("datauristring");
+    const written = await Filesystem.writeFile({
+      path: fileName,
+      data: dataUri.substring(dataUri.indexOf(",") + 1),
+      directory: Directory.Cache,
+    });
+    await Share.share({ title: meta.programName, files: [written.uri] });
+  } else {
+    const file = new File([doc.output("blob")], fileName, { type: "application/pdf" });
+    if (window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: meta.programName });
+        return;
+      } catch (error) {
+        if ((error as DOMException).name === "AbortError") return;
+        // Browsers without working file sharing still get a regular download.
+      }
+    }
+    doc.save(fileName);
+  }
 }
