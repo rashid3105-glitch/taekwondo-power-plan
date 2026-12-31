@@ -16,6 +16,11 @@ const INTL_LOCALE: Record<string, string> = { no: "nb" };
 export const MAX_SETS = 20;
 export const MAX_REPS_LENGTH = 30;
 
+/** Who may build a day: anyone signed in with a programme of their own — athletes and coaches, never parents. */
+export function canBuildDay(viewer: { userId?: string | null; isParent?: boolean } | null | undefined): boolean {
+  return Boolean(viewer?.userId) && !viewer?.isParent;
+}
+
 export function parseBuildDay(value: string | null | undefined): BuildDay | null {
   return (BUILD_DAYS as readonly string[]).includes(value ?? "") ? (value as BuildDay) : null;
 }

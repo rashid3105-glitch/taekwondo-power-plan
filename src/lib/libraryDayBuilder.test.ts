@@ -149,7 +149,7 @@ describe("saveDayExercises", () => {
 });
 
 describe("texts", () => {
-  const keys = ["libDayBuildTitle", "libDayBuildHint", "libDayExisting", "libDayAdd", "libDayAdded", "libDaySelected", "libDayReview", "libDaySave", "libDaySaved", "libDaySaveFailed", "libDayAppendNote", "libDaySets", "libDayReps", "libDayMoveUp", "libDayMoveDown", "libDayOpenPlan", "libDayPlanName", "changelogLibDay", "helpLibDaySteps"];
+  const keys = ["libDayBuildTitle", "libDayBuildHint", "libDayExisting", "libDayAdd", "libDayAdded", "libDaySelected", "libDayReview", "libDaySave", "libDaySaved", "libDaySaveFailed", "libDayAppendNote", "libDaySets", "libDayReps", "libDayMoveUp", "libDayMoveDown", "libDayOpenPlan", "libDayPlanName", "changelogLibDay", "helpLibDaySteps", "libDayCoachNote", "changelogLibDayCoach"];
   it.each<Locale>(["da", "en", "sv", "de", "ar", "no", "es"])("has every text in %s with the same placeholders as English", (locale) => {
     for (const key of keys) {
       const text = (translations as any)[locale][key] as string;
@@ -158,5 +158,15 @@ describe("texts", () => {
       expect(slots(text), `${locale}.${key}`).toEqual(slots((translations as any).en[key]));
       expect(text).not.toMatch(/\bAI\b/);
     }
+  });
+});
+
+describe("who may build a day", () => {
+  it("lets athletes and coaches build in their own programme, but not parents or signed-out visitors", async () => {
+    const { canBuildDay } = await import("./libraryDayBuilder");
+    expect(canBuildDay({ userId: "athlete", isParent: false })).toBe(true);
+    expect(canBuildDay({ userId: "coach", isParent: false })).toBe(true);
+    expect(canBuildDay({ userId: "parent", isParent: true })).toBe(false);
+    expect(canBuildDay(null)).toBe(false);
   });
 });

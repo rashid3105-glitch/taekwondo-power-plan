@@ -14,17 +14,17 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { cn } from "@/lib/utils";
 import type { Exercise } from "@/data/exercises";
 import {
-  BUILD_DAYS, MAX_REPS_LENGTH, MAX_SETS, buildDayLabel, capitalize, cleanReps, cleanSets,
+  BUILD_DAYS, MAX_REPS_LENGTH, MAX_SETS, buildDayLabel, canBuildDay, capitalize, cleanReps, cleanSets,
   countExistingExercises, parseBuildDay, saveDayExercises, type BuildDay, type DayItem,
 } from "@/lib/libraryDayBuilder";
 
 const QUERY_KEY = ["library-day-builder"];
 
-/** State for building a training day from the library; only athletes on their own plan get it. */
+/** State for building a training day from the library; athletes and coaches get it for their own plan. */
 export function useDayBuilder() {
   const { t, locale } = useLanguage();
   const { toast } = useToast();
-  const { isCoachMode } = useCoachMode();
+  const { isCoachMode, isCoachRoute } = useCoachMode();
   const { hasCoachRole } = useRole();
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -47,7 +47,9 @@ export function useDayBuilder() {
     },
   });
 
-  const enabled = Boolean(data?.userId) && !data?.isParent && !(isCoachMode && hasCoachRole);
+  const enabled = canBuildDay(data);
+  // A coach is told the day lands in their own programme, not in an athlete's.
+  const coachView = (isCoachMode || isCoachRoute) && hasCoachRole;
   const day = enabled ? parseBuildDay(params.get("day")) : null;
 
   const setDay = useCallback((next: BuildDay | null) => {
@@ -97,7 +99,7 @@ export function useDayBuilder() {
   });
 
   return {
-    enabled, day, setDay, dayLong, items, has, toggle, update, remove, move,
+    enabled, coachView, day, setDay, dayLong, items, has, toggle, update, remove, move,
     existing: day ? countExistingExercises(data?.planData, day) : 0,
     reviewOpen, setReviewOpen, save: () => save.mutate(), saving: save.isPending,
   };
@@ -108,7 +110,7 @@ export type DayBuilder = ReturnType<typeof useDayBuilder>;
 /** Day chooser shown above the exercise list. */
 export function DayBuilderPanel({ builder }: { builder: DayBuilder }) {
   const { t, locale } = useLanguage();
-  const { day, setDay, dayLong, existing } = builder;
+  const { day, setDay, dayLong, existing, coachView } = builder;
   return (
     <section aria-labelledby="day-builder-title" className="space-y-3 rounded-xl border border-border bg-card p-3">
       <div className="flex items-center gap-2">
@@ -147,6 +149,7 @@ export function DayBuilderPanel({ builder }: { builder: DayBuilder }) {
       ) : (
         <p className="text-xs text-muted-foreground">{t("libDayBuildHint")}</p>
       )}
+      {coachView && <p className="text-xs font-medium text-foreground">{t("libDayCoachNote")}</p>}
     </section>
   );
 }

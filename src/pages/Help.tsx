@@ -570,7 +570,7 @@ export default function Help() {
 // Build numbers start at v1.0.0 on 2026-05-29 (first build with semantic versioning).
 // MINOR bumps for new features, PATCH bumps for small tweaks/fixes. Older releases left unversioned.
 const CHANGELOG: { dateKey: string; entries: string[]; build?: string }[] = [
-  { dateKey: "changelog_2026_12_31", entries: ["changelogLibDay", "changelogPlanPdf"] },
+  { dateKey: "changelog_2026_12_31", entries: ["changelogLibDay", "changelogLibDayCoach", "changelogPlanPdf"] },
   { dateKey: "changelog_2026_12_30", entries: ["changelogTeamEventsPlayer", "changelogTeamCalendar", "changelogFootball", "changelogRules"] },
   { dateKey: "outreachTitle", entries: ["changelogOutreach"] },
   { dateKey: "changelog_2026_10_18", entries: ["changelogPublicLight"] },
