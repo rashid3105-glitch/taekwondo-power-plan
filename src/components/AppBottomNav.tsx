@@ -184,10 +184,9 @@ export function AppBottomNav() {
   return (
     <>
       <nav
-        // Physical edges stay pinned in RTL; the global RTL rules swap both left-0 and right-0 to auto.
-        style={teamEventsOn ? { left: 0, right: 0 } : undefined}
+        // inset-x-0, not left-0 right-0: the global RTL rules turn both of those into auto and the bar collapses.
         className={cn(
-          "fixed bottom-0 left-0 right-0 z-20 border-t border-border bg-card/95 backdrop-blur-sm pb-safe",
+          "fixed bottom-0 inset-x-0 z-20 border-t border-border bg-card/95 backdrop-blur-sm pb-safe",
           // On the dashboard the desktop layout has its own top tab bar
           onDashboard && "sm:hidden"
         )}

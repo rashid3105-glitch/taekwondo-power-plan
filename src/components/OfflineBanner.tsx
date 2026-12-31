@@ -28,7 +28,7 @@ export const OfflineBanner = () => {
   const label = ctx ? ctx.t("offlineBanner") : "You are offline";
 
   return (
-    <div className="fixed top-0 left-0 right-0 z-[60] bg-destructive text-destructive-foreground px-4 py-2 text-center text-sm font-medium flex items-center justify-center gap-2 shadow-lg">
+    <div className="fixed top-0 inset-x-0 z-[60] bg-destructive text-destructive-foreground px-4 py-2 text-center text-sm font-medium flex items-center justify-center gap-2 shadow-lg">
       <WifiOff className="h-4 w-4" />
       <span>{label}</span>
     </div>
