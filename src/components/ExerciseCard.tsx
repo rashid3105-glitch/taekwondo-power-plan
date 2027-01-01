@@ -65,14 +65,18 @@ export function ExerciseCard({ exercise, index }: ExerciseCardProps) {
           onClick={() => setExpanded(!expanded)}
           className="flex items-center gap-3 flex-1 min-w-0 text-left cursor-pointer"
         >
-          <span className="mono text-xs text-muted-foreground w-5">{String(index).padStart(2, "0")}</span>
+          <span className="mono text-xs text-muted-foreground w-5 shrink-0">{String(index).padStart(2, "0")}</span>
           <span className={cn("h-7 w-7 rounded-lg flex items-center justify-center flex-shrink-0", catStyle.tile)}>
             <CatIcon className={cn("h-4 w-4", catStyle.icon)} />
           </span>
-          <span className="font-semibold text-sm text-foreground flex-1 text-left truncate">{exercise.name}</span>
-          <MuscleGroupBadges muscles={exercise.muscleGroups} size={26} />
-          <span className="text-xs text-muted-foreground mr-2 whitespace-nowrap">
-            {exercise.sets}×{exercise.reps}
+          <span className="flex-1 min-w-0 space-y-2 sm:contents">
+            <span className="block font-semibold text-sm text-foreground text-start whitespace-normal break-words sm:flex-1 sm:min-w-0 sm:truncate" title={exercise.name}>{exercise.name}</span>
+            <span className="flex flex-wrap items-center gap-2 sm:contents">
+              <MuscleGroupBadges muscles={exercise.muscleGroups} size={26} />
+              <span className="text-xs text-muted-foreground break-words sm:mr-2 sm:whitespace-nowrap">
+                {exercise.sets}×{exercise.reps}
+              </span>
+            </span>
           </span>
           <span className={cn("hidden sm:inline-flex items-center gap-1 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border", RISK_STYLES[risk])}>
             <ShieldAlert className="h-3 w-3" />
@@ -94,7 +98,7 @@ export function ExerciseCard({ exercise, index }: ExerciseCardProps) {
         </a>
         <button
           onClick={() => setExpanded(!expanded)}
-          className="flex items-center justify-center h-7 w-7 text-muted-foreground hover:text-foreground cursor-pointer"
+          className="flex items-center justify-center h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
           aria-label={expanded ? "Collapse" : "Expand"}
         >
           {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
